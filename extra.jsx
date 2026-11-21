@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Ic } from "./icons.jsx";
 import { ART } from "./assets.js";
 import { Link, useParams } from "react-router-dom";
-import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, onSnapshot, orderBy, increment, deleteDoc, query, where } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { deleteUser, updateProfile, sendPasswordResetEmail } from "firebase/auth";
 import { ADMIN_EMAIL } from "./firebaseConfig";
-import { VILLES, fmt } from "./data";
+import { VILLES, fmt, isPrem } from "./data";
 
 export const initTheme = () => {
   document.documentElement.style.fontSize = (localStorage.getItem("size") || "16") + "px";
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
   document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";
+  document.documentElement.classList.toggle("eco", localStorage.getItem("eco") === "1");
 };
 export function ThemeBtn() {
   const [t, setT] = useState(document.documentElement.dataset.theme);
@@ -61,18 +62,20 @@ export function Urgence({ user }) {
   );
 }
 
-export function Taxi({ kind = "Taxi" }) {
+export function Taxi({ kind = "Taxi", user }) {
   const [ville, setVille] = useState(localStorage.getItem("ville") || "Lomé");
   const [l, setL] = useState([]);
   const [f, setF] = useState({ depart: "", dest: "", pers: 1 });
   const [typ, setTyp] = useState("Taxi Moto");
+  const cfg = useSettings();
   useEffect(() => {
     getDocs(query(collection(db, "shops"), where("statut", "==", "valide"), where("ville", "==", ville)))
-      .then((s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.categorie?.startsWith(kind)).sort((a, b) => (b.premium ? 1 : 0) - (a.premium ? 1 : 0))))
+      .then((s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.categorie?.startsWith(kind)).sort((a, b) => (isPrem(b) ? 1 : 0) - (isPrem(a) ? 1 : 0))))
       .catch(() => setL([]));
   }, [ville]);
   const msg = "Bonjour, " + (kind === "Taxi" ? "je veux un taxi" : "je veux une livraison") + " à " + ville + ". Départ : " + f.depart + ". Destination : " + f.dest + ". Personnes : " + f.pers + ". (NOVA-TOGO)";
   const ok = f.depart && f.dest;
+  const tarifs = (cfg.tarifs || "").split("\n").map((x) => x.split("|").map((c) => c.trim())).filter((a) => a.length >= 4 && a[0] === ville);
   const shown = l.filter((y) => kind !== "Taxi" || typ === "Taxi" || y.categorie === typ);
   return (
     <div className="wrap">
@@ -85,6 +88,7 @@ export function Taxi({ kind = "Taxi" }) {
         <input placeholder=" Où vas-tu ?" value={f.dest} onChange={(e) => setF({ ...f, dest: e.target.value })} />
         {kind === "Taxi" && <div className="row">{[["Taxi Moto", "moto"], ["Taxi", "car"], ["Taxi Voiture", "car"]].map(([k, ic]) => <button key={k} className={"chip" + (typ === k ? " on" : "")} onClick={() => setTyp(k)}><Ic n={ic} /> {k}</button>)}</div>}
       </div>
+      {tarifs.length > 0 && <div className="card"><b>Tarifs indicatifs à {ville}</b>{tarifs.map((a, i) => <div key={i} className="meta">{a[1]} → {a[2]} : <b className="prix">{fmt(a[3])}</b></div>)}</div>}
       {shown.length === 0 && (
         <div className="center"><img className="art taxi-art" src={ART.taxi} alt="" />
           <h2>Aucun {kind === "Taxi" ? "taximan" : "livreur"} à {ville} pour le moment</h2>
@@ -93,10 +97,15 @@ export function Taxi({ kind = "Taxi" }) {
       )}
       {shown.map((y) => (
         <div className="card" key={y.id}>
-          <div className="shop"><Avatar s={y} /><div><b>{y.nom}</b> {y.premium && <span className="badge">PREMIUM</span>}<div className="meta">{y.categorie} • {y.quartier}</div></div></div>
+          <div className="shop"><Avatar s={y} /><div><b>{y.nom}</b> {isPrem(y) && <span className="badge">PREMIUM</span>}<div className="meta">{y.categorie} • {y.quartier}</div></div></div>
           <div className="row" style={{ marginTop: 10 }}>
             <a className="btn sm" href={"tel:" + y.whatsapp}>Appeler</a>
             <a className="btn sm wa" style={ok ? {} : { opacity: .5, pointerEvents: "none" }} href={wa(y.whatsapp, msg)} target="_blank" rel="noreferrer">Demander par WhatsApp</a>
+          </div>
+          <div className="row" style={{ marginTop: 8 }}>
+            <FavBtn user={user} shop={y} />
+            <a className="btn-g" target="_blank" rel="noreferrer" href={wa("", "Je prends " + y.nom + " (plaque : " + (y.extra?.plaque || "?") + ", tél : " + y.whatsapp + ") de " + (f.depart || "?") + " vers " + (f.dest || "?") + ". (NOVA-TOGO)")}><Ic n="share" /> Partager le trajet</a>
+            <ReportBtn user={user} type="chauffeur" shopId={y.id} />
           </div>
         </div>
       ))}
@@ -259,13 +268,17 @@ export const gps = (ok) => {
 };
 
 export const useSettings = () => {
-  const [s, setS] = useState({ premium: 1000, whatsapp: "+22872230580", email: ADMIN_EMAIL, flooz: "" });
+  const [s, setS] = useState({ premium: 1000, annuel: 10000, whatsapp: "+22872230580", email: ADMIN_EMAIL, flooz: "", tarifs: "", blacklist: "", codes: "" });
   useEffect(() => { getDoc(doc(db, "settings", "app")).then((d) => d.exists() && setS((o) => { const x = { ...o, ...d.data() }; return { ...x, whatsapp: x.whatsapp || o.whatsapp, email: x.email || o.email }; })).catch(() => {}); }, []);
   return s;
 };
 
 export function PremiumCard({ shop }) {
   const cfg = useSettings();
+  const demande = async (type, code) => {
+    try { await addDoc(collection(db, "demandes"), { type, code: code || "", shopId: shop.id, shopNom: shop.nom, ownerId: shop.ownerId, statut: "ouverte", date: serverTimestamp() }); alert("Demande envoyée. L'administrateur la traitera rapidement."); }
+    catch { alert("Demande impossible pour le moment."); }
+  };
   const msg = "Bonjour, je veux passer Premium (" + fmt(cfg.premium) + " / mois) pour ma boutique « " + shop.nom + " » à " + shop.ville + ". Comment puis-je payer ?";
   return (
     <div className="card gold-card">
@@ -276,6 +289,11 @@ export function PremiumCard({ shop }) {
         <a className="btn line" href={"mailto:" + cfg.email + "?subject=" + encodeURIComponent("Premium NOVA-TOGO") + "&body=" + encodeURIComponent(msg)}>Écrire par email</a>
       </div>
       {cfg.flooz && <div className="meta" style={{ marginTop: 8 }}>Paiement Flooz / Yas : {cfg.flooz}</div>}
+      <div className="meta" style={{ marginTop: 8 }}>Ou {fmt(cfg.annuel)} pour 12 mois.</div>
+      <div className="row" style={{ marginTop: 8 }}>
+        {!shop.essai_utilise && <button className="btn sm line" onClick={() => demande("essai")}>Essai gratuit 7 jours</button>}
+        <button className="btn sm line" onClick={() => { const c = prompt("Ton code promo :"); if (c) demande("code", c.trim().toUpperCase()); }}>J'ai un code promo</button>
+      </div>
     </div>
   );
 }
@@ -355,6 +373,7 @@ const tileXY = (lat, lng) => { const n = 2 ** Z, r = (lat * Math.PI) / 180; retu
 
 // Mini-carte centrée sur la personne (épingle orange). La boutique apparaît si elle est dans le cadre.
 export function MiniMap({ pos, shop, label, onLocate }) {
+  const eco = localStorage.getItem("eco") === "1";
   if (!pos) return <button type="button" className="mini-map nomap" onClick={onLocate}><Ic n="pin" /> Touche pour voir la distance</button>;
   const [fx, fy] = tileXY(pos.lat, pos.lng), ox = fx * 256 - CX, oy = fy * 256 - CY, tiles = [];
   for (let x = Math.floor(ox / 256); x <= Math.floor((ox + MW) / 256); x++) for (let y = Math.floor(oy / 256); y <= Math.floor((oy + MH) / 256); y++) tiles.push([x, y]);
@@ -362,10 +381,39 @@ export function MiniMap({ pos, shop, label, onLocate }) {
   if (shop.lat != null) { const [sx, sy] = tileXY(shop.lat, shop.lng), px = sx * 256 - ox, py = sy * 256 - oy; if (px > 8 && px < MW - 8 && py > 34 && py < MH - 8) sp = [px, py]; }
   return (
     <div className="mini-map">
-      <div className="mm-tiles">{tiles.map(([x, y]) => <img key={x + "_" + y} alt="" src={"https://tile.openstreetmap.org/" + Z + "/" + x + "/" + y + ".png"} style={{ left: x * 256 - ox, top: y * 256 - oy }} />)}</div>
+      <div className="mm-tiles">{!eco && tiles.map(([x, y]) => <img key={x + "_" + y} alt="" src={"https://tile.openstreetmap.org/" + Z + "/" + x + "/" + y + ".png"} style={{ left: x * 256 - ox, top: y * 256 - oy }} />)}</div>
       <span className="mm-pulse" /><span className="mm-pin"><Ic n="pin" fill /></span>
       {sp && <span className="mm-shop" style={{ left: sp[0], top: sp[1] }} />}
       <span className="mm-label"><Ic n="pin" /> {label}</span><small className="mm-attr">© OpenStreetMap</small>
     </div>
   );
+}
+
+// Compteur de vues, d'appels et de clics WhatsApp d'une boutique.
+export const track = (id, k) => {
+  if (!id) return;
+  if (k === "vues") { const s = "v_" + id; if (sessionStorage.getItem(s)) return; sessionStorage.setItem(s, "1"); }
+  setDoc(doc(db, "stats", id), { [k]: increment(1) }, { merge: true }).catch(() => {});
+};
+
+export function ReportBtn({ user, type, shopId, cible, label = "Signaler" }) {
+  const go = async () => {
+    if (!user) return alert("Connecte-toi pour signaler.");
+    const m = prompt("Pourquoi signales-tu ? (faux avis, arnaque, contenu choquant…)"); if (!m) return;
+    try { await addDoc(collection(db, "reports"), { type, shopId, cible: cible || shopId, motif: m.slice(0, 300), par: user.uid, statut: "ouvert", date: serverTimestamp() }); alert("Merci. Le signalement a été envoyé."); }
+    catch { alert("Envoi impossible pour le moment."); }
+  };
+  return <button type="button" className="btn-g" onClick={go}><Ic n="shield" /> {label}</button>;
+}
+
+export function FavBtn({ user, shop }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { if (user) getDoc(doc(db, "users", user.uid, "favorites", shop.id)).then((d) => setOn(d.exists())).catch(() => {}); }, [user?.uid, shop.id]);
+  const go = async () => {
+    if (!user) return alert("Connecte-toi pour ajouter aux favoris.");
+    const r = doc(db, "users", user.uid, "favorites", shop.id);
+    if (on) await deleteDoc(r); else await setDoc(r, { shopId: shop.id, nom: shop.nom, date: serverTimestamp() });
+    setOn(!on);
+  };
+  return <button type="button" className={"btn-g" + (on ? " favon" : "")} onClick={go}><Ic n="heart" fill={on} /> Favori</button>;
 }

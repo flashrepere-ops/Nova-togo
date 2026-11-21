@@ -4,8 +4,9 @@ import { Routes, Route, NavLink, useLocation } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { Admin } from "./admin.jsx";
 import { auth, db } from "./firebase";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import { t } from "./data";
+import { collection, addDoc, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { t, addMetiers } from "./data";
+import { Panier, Commandes, ChatPro, Parametres, VoirTout, Notifications, Legal, CartFab, useBadges } from "./lot2.jsx";
 import { Urgence, Taxi, Orders, Chat, Inbox, Settings, ThemeBtn, initTheme } from "./extra.jsx";
 import { Home, ShopPage, Login, Profile, NewShop, Favorites } from "./pages.jsx";
 
@@ -15,6 +16,16 @@ initTheme();
 export default function App() {
   const [user, setUser] = useState(undefined);
   const loc = useLocation();
+  const [, setTick] = useState(0);
+  const bd = useBadges(user);
+  useEffect(() => { getDoc(doc(db, "settings", "metiers")).then((d) => { if (d.exists()) { addMetiers(d.data().liste || []); setTick((x) => x + 1); } }).catch(() => {}); }, []);
+  useEffect(() => {
+    let n = 0;
+    const h = (m) => { if (n++ > 4) return; addDoc(collection(db, "erreurs"), { msg: String(m).slice(0, 280), url: location.hash.slice(0, 80), uid: auth.currentUser?.uid || "", date: Date.now() }).catch(() => {}); };
+    const e1 = (e) => h(e.message), e2 = (e) => h(e.reason?.message || e.reason);
+    window.addEventListener("error", e1); window.addEventListener("unhandledrejection", e2);
+    return () => { window.removeEventListener("error", e1); window.removeEventListener("unhandledrejection", e2); };
+  }, []);
   const [prof, setProf] = useState({});
   useEffect(() => {
     const h = () => auth.currentUser && getDoc(doc(db, "users", auth.currentUser.uid)).then((d) => setProf(d.exists() ? d.data() : {})).catch(() => {});
@@ -37,6 +48,7 @@ export default function App() {
   return (
     <div className="app">
       
+      {prof.bloque && <div className="card err" style={{ margin: 16 }}>Ton compte est bloqué. Contacte l'administrateur.</div>}
       <Routes>
         <Route path="/" element={<Home user={vu} />} />
         <Route path="/boutique/:id" element={<ShopPage user={vu} />} />
@@ -44,11 +56,17 @@ export default function App() {
         <Route path="/profil" element={<Profile user={vu} />} />
         <Route path="/devenir-commercant" element={<NewShop user={vu} />} />
         <Route path="/favoris" element={<Favorites user={vu} />} />
-        <Route path="/commandes" element={<Orders user={vu} />} />
-        <Route path="/parametres" element={<Settings user={vu} />} />
-        <Route path="/taxi" element={<Taxi />} />
-        <Route path="/livraison" element={<Taxi kind="Livreur" />} />
-        <Route path="/chat/:shopId/:clientId" element={<Chat user={vu} />} />
+        <Route path="/commandes" element={<Commandes user={vu} />} />
+        <Route path="/panier" element={<Panier user={vu} />} />
+        <Route path="/voir-tout" element={<VoirTout />} />
+        <Route path="/notifications" element={<Notifications user={vu} />} />
+        <Route path="/conditions" element={<Legal kind="conditions" />} />
+        <Route path="/confidentialite" element={<Legal kind="confidentialite" />} />
+        <Route path="/charte" element={<Legal kind="charte" />} />
+        <Route path="/parametres" element={<Parametres user={vu} />} />
+        <Route path="/taxi" element={<Taxi user={vu} />} />
+        <Route path="/livraison" element={<Taxi kind="Livreur" user={vu} />} />
+        <Route path="/chat/:shopId/:clientId" element={<ChatPro user={vu} />} />
         <Route path="/messages" element={<Inbox user={vu} />} />
         <Route path="/urgence" element={<Urgence user={vu} />} />
         <Route path="/admin" element={<Admin user={vu} />} />
@@ -56,9 +74,10 @@ export default function App() {
       <nav className="bar" style={{ "--i": idx }}>
         <i className="nav-bubble" style={{ opacity: idx < 0 ? 0 : 1 }} />
         {TABS.map(([to, ic, lb]) => (
-          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "on" : "")}><span><Ic n={ic} /></span>{t(lb)}</NavLink>
+          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "on" : "")}><span><Ic n={ic} /></span>{t(lb)}{bd[to] > 0 && <i className="nbadge">{bd[to]}</i>}</NavLink>
         ))}
       </nav>
+      <CartFab />
     </div>
   );
 }

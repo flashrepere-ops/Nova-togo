@@ -76,3 +76,37 @@ const DOMCH = {
 export const champsDe = (c) => CHAMPS[c] || DOMCH[DOM_OF[c]] || [];
 
 export const dist = (k) => (k < 1 ? Math.round(k * 1000) + " m" : k.toFixed(1).replace(".", ",") + " km");
+
+// ===== Lot complet : outils partagés =====
+export const isPrem = (s) => !!s.premium && (!s.premium_fin || s.premium_fin > Date.now());
+export const JOURS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+export const ouvert = (s) => {
+  const h = s.h; if (!h || !h.o || !h.f) return null;
+  const d = new Date(); if (h.j && !h.j.includes(d.getDay())) return false;
+  const p = (x) => { const [a, b] = x.split(":"); return Number(a) * 60 + Number(b); };
+  const m = d.getHours() * 60 + d.getMinutes(), o = p(h.o), f = p(h.f);
+  return f > o ? m >= o && m < f : m >= o || m < f;
+};
+export const STATUTS = { envoyee: "Envoyée", recue: "Reçue", preparation: "En préparation", route: "En route", livree: "Livrée", annulee: "Annulée" };
+export const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const SYN = {
+  zemidjan: ["Taxi Moto"], zem: ["Taxi Moto"], moto: ["Taxi Moto", "Location de moto", "Mécanicien moto"], taxi: ["Taxi Moto", "Taxi Voiture", "Taxi-brousse", "Taxi Tricycle"],
+  pagne: ["Vendeur de pagnes et tissus", "Tisserand de pagnes (kenté)"], wax: ["Vendeur de pagnes et tissus"], tissu: ["Vendeur de pagnes et tissus"],
+  coiffeuse: ["Coiffure", "Tresseuse"], coiffeur: ["Coiffure", "Barbier"], tresse: ["Tresseuse", "Coiffure"],
+  docteur: ["Médecin généraliste", "Clinique", "Hôpital"], medecin: ["Médecin généraliste", "Clinique", "Hôpital"], hopital: ["Hôpital", "Clinique"], medicament: ["Pharmacie"],
+  manger: ["Restaurant", "Maquis", "Vendeuse de foufou"], foufou: ["Vendeuse de foufou"], resto: ["Restaurant", "Maquis"], hotel: ["Hôtel", "Auberge"], chambre: ["Hôtel", "Auberge", "Chambre à louer"],
+  maison: ["Location de maison", "Vente de maison"], terrain: ["Vente de terrain"], courant: ["Électricien"], eau: ["Plombier", "Vendeur d'eau en sachet"],
+  reparer: ["Réparateur de téléphones", "Mécanicien", "Réparateur d'ordinateurs"], telephone: ["Réparateur de téléphones", "Vendeur de téléphones"], ordinateur: ["Réparateur d'ordinateurs", "Vendeur d'ordinateurs"],
+  cours: ["Cours particuliers"], mariage: ["Organisateur de mariages", "Salle des fêtes", "Traiteur événementiel"], photo: ["Photographe"], livraison: ["Livreur", "Coursier"],
+  gaz: ["Vendeur de gaz"], banque: ["Banque", "Microfinance"], argent: ["Transfert d'argent", "Agent mobile money", "Bureau de change"], flooz: ["Agent mobile money"], yas: ["Agent mobile money"], mixx: ["Agent mobile money"],
+};
+export const expand = (q) => {
+  const s = norm(q).trim(); if (!s) return [];
+  const out = [s]; Object.entries(SYN).forEach(([k, l]) => { if (s.includes(k)) l.forEach((c) => out.push(norm(c))); });
+  return out;
+};
+export const QUARTIERS_LOME = ["Adewi", "Adidogomé", "Agoè", "Akodésséwa", "Amoutivé", "Anfamé", "Assiyéyé", "Attiégou", "Avédji", "Avénou", "Baguida", "Bè", "Cacavéli", "Djidjolé", "Gbadago", "Hanoukopé", "Hédzranawoé", "Kégué", "Kodjoviakopé", "Légbassito", "Nyékonakpoè", "Sagbado", "Togo 2000", "Tokoin", "Totsi", "Vakpossito", "Zorro"];
+export const addMetiers = (list) => (list || []).forEach(({ domaine, nom }) => {
+  if (!DOMAINES[domaine] || CATEGORIES.includes(nom)) return;
+  DOMAINES[domaine].push(nom); CATEGORIES.push(nom); DOM_OF[nom] = domaine;
+});

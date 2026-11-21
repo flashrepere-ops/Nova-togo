@@ -3,70 +3,85 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------- Fonctions utiles ----------
-    function signedIn() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    // Administrateur : même email que ADMIN_EMAIL dans firebaseConfig.js
+    function isAdmin() { return signedIn() && request.auth.token.email == "pilotepower2@gmail.com"; }
+    // Modérateurs : liste d'emails dans settings/roles (champ « mods »)
+    function isMod() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/settings/roles)
+        && request.auth.token.email in get(/databases/$(database)/documents/settings/roles).data.get("mods", []);
     }
-    // Administrateur : le même email que ADMIN_EMAIL dans firebaseConfig.js
-    function isAdmin() {
-      return signedIn() && request.auth.token.email == "pilotepower2@gmail.com";
+    function staff() { return isAdmin() || isMod(); }
+    // Un compte bloqué par l'admin ne peut plus rien publier.
+    function notBlocked() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("bloque", false);
     }
 
     // ---------- BOUTIQUES ----------
     match /shops/{shopId} {
-      // Tout le monde voit les boutiques validées. Le propriétaire et l'admin voient les autres.
       allow read: if resource.data.statut == "valide"
                   || (signedIn() && resource.data.ownerId == request.auth.uid)
-                  || isAdmin();
-
-      // Inscription : la boutique démarre toujours « en_attente » et non Premium.
-      allow create: if signedIn()
+                  || staff();
+      allow create: if signedIn() && notBlocked()
                     && request.resource.data.ownerId == request.auth.uid
                     && request.resource.data.statut == "en_attente"
                     && request.resource.data.premium == false;
-
       allow update: if isAdmin()
-                    // Le propriétaire modifie sa boutique, sauf les champs protégés.
-                    || (signedIn()
-                        && resource.data.ownerId == request.auth.uid
+                    // Modérateur : valider et donner le badge Vérifié seulement.
+                    || (isMod() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "verifie"]))
+                    // Propriétaire : tout sauf les champs protégés.
+                    || (signedIn() && resource.data.ownerId == request.auth.uid
                         && !request.resource.data.diff(resource.data).affectedKeys()
-                             .hasAny(["statut", "premium", "premium_fin", "ownerId", "noteSum", "noteCount"]))
-                    // Tout utilisateur connecté met à jour la note moyenne (un avis = +1, étoiles de 1 à 5).
+                             .hasAny(["statut", "premium", "premium_fin", "ownerId", "noteSum", "noteCount", "verifie", "essai_utilise"]))
+                    // Note moyenne : un avis = +1, étoiles de 1 à 5.
                     || (signedIn()
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["noteSum", "noteCount"])
                         && request.resource.data.noteCount == resource.data.get("noteCount", 0) + 1
                         && request.resource.data.noteSum - resource.data.get("noteSum", 0) >= 1
                         && request.resource.data.noteSum - resource.data.get("noteSum", 0) <= 5);
-
       allow delete: if isAdmin();
 
-      // ----- Produits et photos d'articles -----
       match /products/{productId} {
         allow read: if true;
         allow write: if signedIn()
-                     && (get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid
-                         || isAdmin());
+                     && (get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid || isAdmin());
       }
 
-      // ----- Avis -----
       match /reviews/{reviewId} {
         allow read: if true;
-        allow create: if signedIn()
+        allow create: if signedIn() && notBlocked()
                       && request.resource.data.userId == request.auth.uid
                       && request.resource.data.etoiles is number
-                      && request.resource.data.etoiles >= 1
-                      && request.resource.data.etoiles <= 5;
-        allow delete: if isAdmin()
-                      || (signedIn() && resource.data.userId == request.auth.uid);
+                      && request.resource.data.etoiles >= 1 && request.resource.data.etoiles <= 5;
+        allow delete: if staff() || (signedIn() && resource.data.userId == request.auth.uid);
       }
+    }
+
+    // ---------- STATISTIQUES (vues, appels, WhatsApp) ----------
+    match /stats/{shopId} {
+      allow read: if signedIn()
+                  && (get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid || isAdmin());
+      allow create: if request.resource.data.keys().hasOnly(["vues", "appels", "wa"])
+                    && request.resource.data.get("vues", 0) <= 1
+                    && request.resource.data.get("appels", 0) <= 1
+                    && request.resource.data.get("wa", 0) <= 1;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(["vues", "appels", "wa"])
+                    && request.resource.data.get("vues", 0) - resource.data.get("vues", 0) <= 1
+                    && request.resource.data.get("appels", 0) - resource.data.get("appels", 0) <= 1
+                    && request.resource.data.get("wa", 0) - resource.data.get("wa", 0) <= 1;
     }
 
     // ---------- UTILISATEURS ----------
     match /users/{uid} {
-      // Chacun lit et modifie son propre compte. L'admin peut lire la liste des comptes.
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, update, delete: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && !("bloque" in request.resource.data);
+      allow update: if isAdmin()
+                    || (signedIn() && request.auth.uid == uid
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["bloque"]));
+      allow delete: if signedIn() && request.auth.uid == uid;
 
-      // Favoris
       match /favorites/{favoriteId} {
         allow read, write: if signedIn() && request.auth.uid == uid;
       }
@@ -74,7 +89,7 @@ service cloud.firestore {
 
     // ---------- COMMANDES ----------
     match /orders/{orderId} {
-      allow create: if signedIn()
+      allow create: if signedIn() && notBlocked()
                     && request.resource.data.clientId == request.auth.uid
                     && request.resource.data.total is number
                     && request.resource.data.total >= 0;
@@ -82,11 +97,16 @@ service cloud.firestore {
                   && (resource.data.clientId == request.auth.uid
                       || resource.data.shopOwnerId == request.auth.uid
                       || isAdmin());
-      // Le commerçant change seulement le statut (envoyée / livrée).
-      allow update: if signedIn()
-                    && resource.data.shopOwnerId == request.auth.uid
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut"])
-                    && request.resource.data.statut in ["envoyee", "livree"];
+      allow update: if signedIn() && (
+                    // Le commerçant change le statut et le paiement.
+                    (resource.data.shopOwnerId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "paye"])
+                      && request.resource.data.statut in ["envoyee", "recue", "preparation", "route", "livree", "annulee"])
+                    // Le client peut annuler tant que la commande n'est pas en préparation.
+                    || (resource.data.clientId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "motif"])
+                      && request.resource.data.statut == "annulee"
+                      && resource.data.statut in ["envoyee", "recue"]));
       allow delete: if isAdmin();
     }
 
@@ -94,37 +114,70 @@ service cloud.firestore {
     // Identifiant d'une conversation : idBoutique_idClient
     match /chats/{chatId} {
       allow read: if signedIn()
-                  && (resource.data.clientId == request.auth.uid
-                      || resource.data.ownerId == request.auth.uid);
+                  && (resource.data.clientId == request.auth.uid || resource.data.ownerId == request.auth.uid);
       allow create: if signedIn()
-                    && (request.resource.data.clientId == request.auth.uid
-                        || request.resource.data.ownerId == request.auth.uid);
+                    && (request.resource.data.clientId == request.auth.uid || request.resource.data.ownerId == request.auth.uid);
       allow update: if signedIn()
-                    && (resource.data.clientId == request.auth.uid
-                        || resource.data.ownerId == request.auth.uid);
+                    && (resource.data.clientId == request.auth.uid || resource.data.ownerId == request.auth.uid);
 
       match /msgs/{messageId} {
-        // Participants : le client (2e partie de l'identifiant) ou le propriétaire de la boutique (1re partie).
         allow read: if signedIn()
                     && (chatId.split("_")[1] == request.auth.uid
                         || get(/databases/$(database)/documents/shops/$(chatId.split("_")[0])).data.ownerId == request.auth.uid);
-        allow create: if signedIn()
+        allow create: if signedIn() && notBlocked()
                       && request.resource.data.from == request.auth.uid
-                      && request.resource.data.text is string
-                      && request.resource.data.text.size() <= 1000
+                      && (!("text" in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 1000))
+                      && (!("photo" in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 400000))
                       && (chatId.split("_")[1] == request.auth.uid
                           || get(/databases/$(database)/documents/shops/$(chatId.split("_")[0])).data.ownerId == request.auth.uid);
       }
     }
 
+    // ---------- SIGNALEMENTS ----------
+    match /reports/{reportId} {
+      allow create: if signedIn() && notBlocked()
+                    && request.resource.data.par == request.auth.uid
+                    && request.resource.data.motif is string && request.resource.data.motif.size() <= 300;
+      allow read, update, delete: if staff();
+    }
+
+    // ---------- DEMANDES D'ESSAI ET CODES PROMO ----------
+    match /demandes/{demandeId} {
+      allow create: if signedIn() && notBlocked()
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.type in ["essai", "code"];
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- PAIEMENTS PREMIUM, JOURNAL, ERREURS (admin) ----------
+    match /paiements/{paymentId} {
+      allow read, write: if isAdmin();
+    }
+    match /journal/{logId} {
+      allow create: if staff();
+      allow read, delete: if isAdmin();
+    }
+    match /erreurs/{errorId} {
+      allow create: if request.resource.data.keys().hasOnly(["msg", "url", "uid", "date"])
+                    && request.resource.data.msg is string && request.resource.data.msg.size() <= 300;
+      allow read, delete: if isAdmin();
+    }
+
+    // ---------- BANNIÈRES SPONSORISÉES ----------
+    match /sponsors/{sponsorId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // ---------- STORIES (24 h) ----------
     match /stories/{storyId} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow create: if signedIn() && notBlocked() && request.resource.data.ownerId == request.auth.uid;
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
     }
 
-    // ---------- URGENCES (numéros par ville) ----------
+    // ---------- URGENCES ----------
     match /emergencies/{cityId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -132,16 +185,11 @@ service cloud.firestore {
 
     // ---------- PARRAINAGE ----------
     match /referrals/{uid} {
-      allow create: if signedIn()
-                    && request.auth.uid == uid
-                    && request.resource.data.parrainId != uid;
-      allow read: if signedIn()
-                  && (request.auth.uid == uid
-                      || resource.data.parrainId == request.auth.uid
-                      || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.parrainId != uid;
+      allow read: if signedIn() && (request.auth.uid == uid || resource.data.parrainId == request.auth.uid || isAdmin());
     }
 
-    // ---------- RÉGLAGES DE L'APP (prix Premium, WhatsApp, email...) ----------
+    // ---------- RÉGLAGES (prix, contacts, annonce, modérateurs, métiers) ----------
     match /settings/{settingId} {
       allow read: if true;
       allow write: if isAdmin();
