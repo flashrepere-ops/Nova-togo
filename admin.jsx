@@ -5,6 +5,7 @@ import { db } from "./firebase";
 import { ADMIN_EMAIL } from "./firebaseConfig";
 import { fmt, isPrem, DOMAINES } from "./data";
 import { Avatar, useSettings } from "./extra.jsx";
+import { Dashboard } from "./dash.jsx";
 import { download, toCsv } from "./lot2.jsx";
 import { Ic } from "./icons.jsx";
 
@@ -19,8 +20,9 @@ export function Admin({ user }) {
   const [cfg, setCfg] = useState(cfg0);
   const [mods, setMods] = useState([]); const [modTxt, setModTxt] = useState("");
   const [shops, setShops] = useState([]); const [users, setUsers] = useState([]); const [dem, setDem] = useState([]); const [rep, setRep] = useState([]);
+  const [orders, setOrders] = useState([]); const [stats, setStats] = useState([]);
   const [pay, setPay] = useState([]); const [spo, setSpo] = useState([]); const [jr, setJr] = useState([]); const [errs, setErrs] = useState([]);
-  const [tab, setTab] = useState("home"); const [q, setQ] = useState(""); const [err, setErr] = useState(""); const [res, setRes] = useState([]); const [sel, setSel] = useState([]);
+  const [tab, setTab] = useState("ctrl"); const [q, setQ] = useState(""); const [err, setErr] = useState(""); const [res, setRes] = useState([]); const [sel, setSel] = useState([]);
   const [an, setAn] = useState({ texte: "", fin: "" }); const [mt, setMt] = useState({ domaine: Object.keys(DOMAINES)[0], nom: "" });
   const [ban, setBan] = useState({ titre: "", texte: "", lien: "", ville: "", fin: "" });
   const email = (user?.email || "").toLowerCase();
@@ -28,7 +30,7 @@ export function Admin({ user }) {
   const ok = full || mods.includes(email);
 
   const rd = (name, set) => getDocs(collection(db, name)).then((s) => { set(s.docs.map((d) => ({ id: d.id, ...d.data() }))); if (name === "users") setErr(""); }).catch((e) => { if (name === "users") setErr(e.code || "erreur"); });
-  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); } };
+  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("orders", setOrders); rd("stats", setStats); } };
   useEffect(() => { getDoc(doc(db, "settings", "roles")).then((d) => { const l = d.exists() ? d.data().mods || [] : []; setMods(l.map((x) => String(x).toLowerCase())); setModTxt(l.join(", ")); }).catch(() => {}); }, []);
   useEffect(() => { if (ok) load(); }, [user?.uid, ok]);
   useEffect(() => setCfg(cfg0), [JSON.stringify(cfg0)]);
@@ -77,7 +79,7 @@ export function Admin({ user }) {
   const cnt = (arr, f) => days.map((x) => arr.filter((a) => f(a) === x).length);
   const sh7 = cnt(shops, (s) => (s.date_creation?.seconds ? day(s.date_creation.seconds * 1000) : "")), us7 = cnt(users, (u) => dd(u.creation));
   const openDem = dem.filter((d) => d.statut === "ouverte"), openRep = rep.filter((r) => r.statut === "ouvert");
-  const tabs = full ? [["home", "Tableau de bord"], ["shops", "Boutiques"], ["dem", "Demandes (" + openDem.length + ")"], ["rep", "Signalements (" + openRep.length + ")"], ["pay", "Paiements"], ["users", "Utilisateurs"], ["spo", "Bannières"], ["jr", "Journal"], ["cfg", "Réglages"]] : [["shops", "Boutiques"], ["rep", "Signalements (" + openRep.length + ")"]];
+  const tabs = full ? [["ctrl", "Tableau de contrôle"], ["home", "Résumé"], ["shops", "Boutiques"], ["dem", "Demandes (" + openDem.length + ")"], ["rep", "Signalements (" + openRep.length + ")"], ["pay", "Paiements"], ["users", "Utilisateurs"], ["spo", "Bannières"], ["jr", "Journal"], ["cfg", "Réglages"]] : [["shops", "Boutiques"], ["rep", "Signalements (" + openRep.length + ")"]];
   const cur = full ? tab : (tab === "rep" ? "rep" : "shops");
 
   const Row = ({ s, batch }) => (
@@ -104,10 +106,11 @@ export function Admin({ user }) {
   );
 
   return (
-    <div className="wrap">
+    <div className="wrap admin">
       <div className="center"><div className="sub">{full ? "Admin" : "Modérateur"} · NOVA-TOGO</div><h1 className="hello">Tableau de bord</h1></div>
       {err && <div className="card err">Impossible de lire la liste des comptes ({err}). Cause probable : les règles Firestore ne sont pas à jour. Ouvre Réglages puis « Tester la base de données ».</div>}
-      <div className="chips">{tabs.map(([k, l]) => <button key={k} className={"chip" + (cur === k ? " on" : "")} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="admin-wrap"><div className="chips admin-tabs">{tabs.map(([k, l]) => <button key={k} className={"chip" + (cur === k ? " on" : "")} onClick={() => setTab(k)}>{l}</button>)}</div><div className="admin-main">
+      {cur === "ctrl" && <Dashboard shops={shops} users={users} orders={orders} pay={pay} stats={stats} rep={rep} dem={dem} errs={errs} user={user} onTab={setTab} onSearch={(v) => { setQ(v); setTab("shops"); }} />}
 
       {cur === "home" && <>
         <div className="tiles t4">
@@ -182,6 +185,7 @@ export function Admin({ user }) {
           <div className="row" style={{ margin: "8px 0" }}><button className="btn line" onClick={async () => { const s = await getDocs(query(collection(db, "stories"), where("expire", "<", Date.now()))); for (const d of s.docs) await deleteDoc(d.ref); alert(s.size + " story(ies) expirée(s) supprimée(s)."); }}>Supprimer les stories expirées</button><button className="btn line" onClick={diag}>Tester la base de données</button></div>
           {res.map((r) => <div key={r} className={r.startsWith("OK") ? "ok" : "err"} style={{ marginTop: 6 }}>{r}</div>)}</div>
       </>}
+    </div></div>
     </div>
   );
 }

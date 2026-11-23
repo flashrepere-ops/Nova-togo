@@ -6,6 +6,7 @@ import { Admin } from "./admin.jsx";
 import { auth, db } from "./firebase";
 import { collection, addDoc, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { t, addMetiers } from "./data";
+import { Splash, usePresence, InboxPro, ChatView } from "./lot3.jsx";
 import { Panier, Commandes, ChatPro, Parametres, VoirTout, Notifications, Legal, CartFab, useBadges } from "./lot2.jsx";
 import { Urgence, Taxi, Orders, Chat, Inbox, Settings, ThemeBtn, initTheme } from "./extra.jsx";
 import { Home, ShopPage, Login, Profile, NewShop, Favorites } from "./pages.jsx";
@@ -18,6 +19,9 @@ export default function App() {
   const loc = useLocation();
   const [, setTick] = useState(0);
   const bd = useBadges(user);
+  usePresence(user);
+  const [splash, setSplash] = useState(!sessionStorage.getItem("splash_done"));
+  useEffect(() => { if (!splash) return undefined; const id = setTimeout(() => { sessionStorage.setItem("splash_done", "1"); setSplash(false); }, 2400); return () => clearTimeout(id); }, [splash]);
   useEffect(() => { getDoc(doc(db, "settings", "metiers")).then((d) => { if (d.exists()) { addMetiers(d.data().liste || []); setTick((x) => x + 1); } }).catch(() => {}); }, []);
   useEffect(() => {
     let n = 0;
@@ -44,7 +48,7 @@ export default function App() {
   const TABS = [["/", "home", "Accueil"], ["/commandes", "list", "Commandes"], ["/favoris", "heart", "Favoris"], ["/messages", "chat", "Chat"], ["/profil", "user", "Profil"]];
   const idx = TABS.findIndex(([to]) => (to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(to)));
   const vu = user ? { uid: user.uid, email: user.email, displayName: prof.nom || user.displayName, photoURL: prof.photo || user.photoURL, metadata: user.metadata } : user;
-  if (user === undefined) return <div className="muted">Chargement…</div>;
+  if (splash || user === undefined) return <Splash />;
   return (
     <div className="app">
       
@@ -66,8 +70,8 @@ export default function App() {
         <Route path="/parametres" element={<Parametres user={vu} />} />
         <Route path="/taxi" element={<Taxi user={vu} />} />
         <Route path="/livraison" element={<Taxi kind="Livreur" user={vu} />} />
-        <Route path="/chat/:shopId/:clientId" element={<ChatPro user={vu} />} />
-        <Route path="/messages" element={<Inbox user={vu} />} />
+        <Route path="/chat/:shopId/:clientId" element={<ChatView user={vu} />} />
+        <Route path="/messages" element={<InboxPro user={vu} />} />
         <Route path="/urgence" element={<Urgence user={vu} />} />
         <Route path="/admin" element={<Admin user={vu} />} />
       </Routes>

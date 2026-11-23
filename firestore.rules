@@ -59,10 +59,18 @@ service cloud.firestore {
       }
     }
 
+    // ---------- VISITEURS ACTIFS EN DIRECT ----------
+    match /presence/{sessionId} {
+      allow create, update: if request.resource.data.keys().hasOnly(["t", "uid", "page"])
+                            && request.resource.data.t is number && sessionId.size() <= 24;
+      allow delete: if true;
+      allow read: if isAdmin();
+    }
+
     // ---------- STATISTIQUES (vues, appels, WhatsApp) ----------
     match /stats/{shopId} {
-      allow read: if signedIn()
-                  && (get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid || isAdmin());
+      allow read: if isAdmin()
+                  || (signedIn() && get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid);
       allow create: if request.resource.data.keys().hasOnly(["vues", "appels", "wa"])
                     && request.resource.data.get("vues", 0) <= 1
                     && request.resource.data.get("appels", 0) <= 1
