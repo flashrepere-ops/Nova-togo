@@ -8,6 +8,7 @@ import { db } from "./firebase";
 import { fmt, dist, isPrem, STATUTS, JOURS } from "./data";
 import { priceNow, useWatch, gps, km, compress, ReportBtn, Settings } from "./extra.jsx";
 import { Ic } from "./icons.jsx";
+import { Reservations } from "./lot4.jsx";
 
 // ---------- Outils ----------
 export const download = (name, text, type = "text/csv") => {
@@ -146,6 +147,7 @@ export function Commandes({ user }) {
             {!o.paye && o.statut !== "annulee" && <button className="btn sm line" onClick={() => up(o.id, { paye: true })}>Marquer payé</button>}
             {o.statut !== "livree" && o.statut !== "annulee" && <button className="btn sm line" onClick={() => up(o.id, { statut: "annulee", motif: "Annulée par la boutique" })}>Refuser</button>}
           </div></div>))}
+      <Reservations user={user} />
     </div>
   );
 }
@@ -346,6 +348,7 @@ export function MaBoutique({ user }) {
 
 export function Preferences({ user }) {
   const [eco, setEco] = useState(localStorage.getItem("eco") === "1");
+  const [snd, setSnd] = useState(localStorage.getItem("snd") !== "0");
   const toggle = () => { const n = !eco; setEco(n); localStorage.setItem("eco", n ? "1" : "0"); document.documentElement.classList.toggle("eco", n); };
   const exp = async () => {
     const out = { compte: { uid: user.uid, email: user.email, nom: user.displayName } };
@@ -359,8 +362,9 @@ export function Preferences({ user }) {
   return (
     <div className="wrap">
       <div className="card"><b>Économie de données</b><div className="meta" style={{ margin: "6px 0" }}>Coupe les animations et les images de carte pour consommer moins d'internet.</div><button className={"chip" + (eco ? " on" : "")} onClick={toggle}>{eco ? "Activée" : "Désactivée"}</button></div>
+      <div className="card"><b>Son et vibration</b><div className="meta" style={{ margin: "6px 0" }}>Pour les demandes de taxi et de livraison en direct.</div><button className={"chip" + (snd ? " on" : "")} onClick={() => { const n = !snd; setSnd(n); localStorage.setItem("snd", n ? "1" : "0"); }}>{snd ? "Activés" : "Désactivés"}</button></div>
       <div className="card"><b>Informations légales</b>
-        <div className="row" style={{ margin: "8px 0" }}><Link className="btn sm line" to="/conditions">Conditions d'utilisation</Link><Link className="btn sm line" to="/confidentialite">Confidentialité</Link><Link className="btn sm line" to="/charte">Charte du commerçant</Link></div>
+        <div className="row" style={{ margin: "8px 0" }}><Link className="btn sm line" to="/conditions">Conditions d'utilisation</Link><Link className="btn sm line" to="/confidentialite">Confidentialité</Link><Link className="btn sm line" to="/charte">Charte du commerçant</Link><Link className="btn sm line" to="/aide">Aide et contact</Link></div>
         {user && <button className="btn line" onClick={exp}>Télécharger mes données</button>}</div>
     </div>
   );

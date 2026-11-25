@@ -141,6 +141,46 @@ service cloud.firestore {
       }
     }
 
+    // ---------- SIGNAL TAXI / LIVRAISON EN DIRECT ----------
+    match /taxi_requests/{requestId} {
+      allow create: if signedIn() && notBlocked()
+                    && request.resource.data.clientId == request.auth.uid
+                    && request.resource.data.statut == "ouverte";
+      allow read: if signedIn()
+                  && (resource.data.clientId == request.auth.uid
+                      || resource.data.driverId == request.auth.uid
+                      || resource.data.statut == "ouverte"
+                      || isAdmin());
+      allow update: if signedIn() && (
+                    (resource.data.clientId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut"])
+                      && request.resource.data.statut == "annulee")
+                    || (resource.data.statut == "ouverte"
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "driverId", "driverNom", "driverTel", "plaque"])
+                      && request.resource.data.statut == "acceptee"
+                      && request.resource.data.driverId == request.auth.uid));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- RÉSERVATIONS, INSCRIPTIONS ET RENDEZ-VOUS ----------
+    match /bookings/{bookingId} {
+      allow create: if signedIn() && notBlocked()
+                    && request.resource.data.clientId == request.auth.uid
+                    && request.resource.data.statut == "demandee";
+      allow read: if signedIn()
+                  && (resource.data.clientId == request.auth.uid
+                      || resource.data.shopOwnerId == request.auth.uid
+                      || isAdmin());
+      allow update: if signedIn() && (
+                    (resource.data.shopOwnerId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut"])
+                      && request.resource.data.statut in ["demandee", "acceptee", "refusee", "terminee"])
+                    || (resource.data.clientId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "motif"])
+                      && request.resource.data.statut == "annulee"));
+      allow delete: if isAdmin();
+    }
+
     // ---------- SIGNALEMENTS ----------
     match /reports/{reportId} {
       allow create: if signedIn() && notBlocked()

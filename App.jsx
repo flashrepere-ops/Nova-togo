@@ -7,6 +7,8 @@ import { auth, db } from "./firebase";
 import { collection, addDoc, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { t, addMetiers } from "./data";
 import { Splash, usePresence, InboxPro, ChatView } from "./lot3.jsx";
+import { OfflineBar, Aide } from "./lot4.jsx";
+import { useLang } from "./i18n.jsx";
 import { Panier, Commandes, ChatPro, Parametres, VoirTout, Notifications, Legal, CartFab, useBadges } from "./lot2.jsx";
 import { Urgence, Taxi, Orders, Chat, Inbox, Settings, ThemeBtn, initTheme } from "./extra.jsx";
 import { Home, ShopPage, Login, Profile, NewShop, Favorites } from "./pages.jsx";
@@ -20,6 +22,13 @@ export default function App() {
   const [, setTick] = useState(0);
   const bd = useBadges(user);
   usePresence(user);
+  useLang();
+  useEffect(() => {
+    if (!navigator.getBattery) return undefined;
+    let b; const f = () => { if (b && b.level < 0.2 && !b.charging && localStorage.getItem("eco") === null) document.documentElement.classList.add("eco"); };
+    navigator.getBattery().then((x) => { b = x; f(); x.addEventListener("levelchange", f); x.addEventListener("chargingchange", f); }).catch(() => {});
+    return () => { if (b) { b.removeEventListener("levelchange", f); b.removeEventListener("chargingchange", f); } };
+  }, []);
   const [splash, setSplash] = useState(!sessionStorage.getItem("splash_done"));
   useEffect(() => { if (!splash) return undefined; const id = setTimeout(() => { sessionStorage.setItem("splash_done", "1"); setSplash(false); }, 2400); return () => clearTimeout(id); }, [splash]);
   useEffect(() => { getDoc(doc(db, "settings", "metiers")).then((d) => { if (d.exists()) { addMetiers(d.data().liste || []); setTick((x) => x + 1); } }).catch(() => {}); }, []);
@@ -50,8 +59,9 @@ export default function App() {
   const vu = user ? { uid: user.uid, email: user.email, displayName: prof.nom || user.displayName, photoURL: prof.photo || user.photoURL, metadata: user.metadata } : user;
   if (splash || user === undefined) return <Splash />;
   return (
-    <div className="app">
+    <div className={"app" + (loc.pathname.startsWith("/admin") ? " admin-mode" : "")}>
       
+      <OfflineBar />
       {prof.bloque && <div className="card err" style={{ margin: 16 }}>Ton compte est bloqué. Contacte l'administrateur.</div>}
       <Routes>
         <Route path="/" element={<Home user={vu} />} />
@@ -64,6 +74,7 @@ export default function App() {
         <Route path="/panier" element={<Panier user={vu} />} />
         <Route path="/voir-tout" element={<VoirTout />} />
         <Route path="/notifications" element={<Notifications user={vu} />} />
+        <Route path="/aide" element={<Aide />} />
         <Route path="/conditions" element={<Legal kind="conditions" />} />
         <Route path="/confidentialite" element={<Legal kind="confidentialite" />} />
         <Route path="/charte" element={<Legal kind="charte" />} />

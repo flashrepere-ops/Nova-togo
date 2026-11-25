@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, query, where, serverTimestamp } from "firebase/firestore";
-import { db } from "./firebase";
+import { signOut } from "firebase/auth";
+import { auth, db } from "./firebase";
+import { TradEditor } from "./i18n.jsx";
 import { ADMIN_EMAIL } from "./firebaseConfig";
 import { fmt, isPrem, DOMAINES } from "./data";
 import { Avatar, useSettings } from "./extra.jsx";
@@ -13,6 +15,7 @@ const D = 864e5;
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 const dd = (v) => { const t = new Date(v).getTime(); return Number.isNaN(t) ? "" : day(t); };
 const top = (shops, k) => Object.entries(shops.reduce((a, s) => ({ ...a, [s[k]]: (a[s[k]] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
+const ICON = { ctrl: "list", home: "star", shops: "store", dem: "clock", rep: "shield", pay: "crown", users: "user", spo: "bell", jr: "list", trad: "sparkle", cfg: "gear" };
 const digits = (n) => String(n || "").replace(/\D/g, "");
 
 export function Admin({ user }) {
@@ -79,7 +82,7 @@ export function Admin({ user }) {
   const cnt = (arr, f) => days.map((x) => arr.filter((a) => f(a) === x).length);
   const sh7 = cnt(shops, (s) => (s.date_creation?.seconds ? day(s.date_creation.seconds * 1000) : "")), us7 = cnt(users, (u) => dd(u.creation));
   const openDem = dem.filter((d) => d.statut === "ouverte"), openRep = rep.filter((r) => r.statut === "ouvert");
-  const tabs = full ? [["ctrl", "Tableau de contrôle"], ["home", "Résumé"], ["shops", "Boutiques"], ["dem", "Demandes (" + openDem.length + ")"], ["rep", "Signalements (" + openRep.length + ")"], ["pay", "Paiements"], ["users", "Utilisateurs"], ["spo", "Bannières"], ["jr", "Journal"], ["cfg", "Réglages"]] : [["shops", "Boutiques"], ["rep", "Signalements (" + openRep.length + ")"]];
+  const tabs = full ? [["ctrl", "Tableau de contrôle"], ["home", "Résumé"], ["shops", "Boutiques"], ["dem", "Demandes (" + openDem.length + ")"], ["rep", "Signalements (" + openRep.length + ")"], ["pay", "Paiements"], ["users", "Utilisateurs"], ["spo", "Bannières"], ["jr", "Journal"], ["trad", "Traductions"], ["cfg", "Réglages"]] : [["shops", "Boutiques"], ["rep", "Signalements (" + openRep.length + ")"]];
   const cur = full ? tab : (tab === "rep" ? "rep" : "shops");
 
   const Row = ({ s, batch }) => (
@@ -109,7 +112,8 @@ export function Admin({ user }) {
     <div className="wrap admin">
       <div className="center"><div className="sub">{full ? "Admin" : "Modérateur"} · NOVA-TOGO</div><h1 className="hello">Tableau de bord</h1></div>
       {err && <div className="card err">Impossible de lire la liste des comptes ({err}). Cause probable : les règles Firestore ne sont pas à jour. Ouvre Réglages puis « Tester la base de données ».</div>}
-      <div className="admin-wrap"><div className="chips admin-tabs">{tabs.map(([k, l]) => <button key={k} className={"chip" + (cur === k ? " on" : "")} onClick={() => setTab(k)}>{l}</button>)}</div><div className="admin-main">
+      <div className="admin-wrap"><div className="chips admin-tabs">{tabs.map(([k, l]) => <button key={k} className={"chip" + (cur === k ? " on" : "")} onClick={() => setTab(k)}><Ic n={ICON[k] || "list"} /> {l}</button>)}<Link className="chip side-bottom" to="/"><Ic n="home" /> Retour à l'app</Link><button className="chip" onClick={() => signOut(auth)}><Ic n="back" /> Déconnexion</button></div><div className="admin-main">
+      {cur === "trad" && <TradEditor />}
       {cur === "ctrl" && <Dashboard shops={shops} users={users} orders={orders} pay={pay} stats={stats} rep={rep} dem={dem} errs={errs} user={user} onTab={setTab} onSearch={(v) => { setQ(v); setTab("shops"); }} />}
 
       {cur === "home" && <>
@@ -182,7 +186,8 @@ export function Admin({ user }) {
         <div className="card"><b>Ajouter un métier</b><select value={mt.domaine} onChange={(e) => setMt({ ...mt, domaine: e.target.value })}>{Object.keys(DOMAINES).map((d) => <option key={d}>{d}</option>)}</select><input placeholder="Nom du métier" value={mt.nom} onChange={(e) => setMt({ ...mt, nom: e.target.value })} />
           <button className="btn" onClick={async () => { if (!mt.nom.trim()) return; await setDoc(doc(db, "settings", "metiers"), { liste: arrayUnion({ domaine: mt.domaine, nom: mt.nom.trim() }) }, { merge: true }); log("Métier ajouté : " + mt.nom); setMt({ ...mt, nom: "" }); alert("Métier ajouté. Il apparaît après rechargement de l'app."); }}>Ajouter</button></div>
         <div className="card"><b>Maintenance</b>
-          <div className="row" style={{ margin: "8px 0" }}><button className="btn line" onClick={async () => { const s = await getDocs(query(collection(db, "stories"), where("expire", "<", Date.now()))); for (const d of s.docs) await deleteDoc(d.ref); alert(s.size + " story(ies) expirée(s) supprimée(s)."); }}>Supprimer les stories expirées</button><button className="btn line" onClick={diag}>Tester la base de données</button></div>
+          <div className="row" style={{ margin: "8px 0" }}><button className="btn line" onClick={async () => { const s = await getDocs(query(collection(db, "stories"), where("expire", "<", Date.now()))); for (const d of s.docs) await deleteDoc(d.ref); alert(s.size + " story(ies) expirée(s) supprimée(s)."); }}>Supprimer les stories expirées</button><button className="btn line" onClick={async () => { let n = 0; for (const s of shops) { if (s.photo && !s.thumb) { try { const th = await new Promise((res, rej) => { const i = new Image(); i.onload = () => { const k = Math.min(1, 220 / Math.max(i.width, i.height)); const c = document.createElement("canvas"); c.width = i.width * k; c.height = i.height * k; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", 0.6)); }; i.onerror = rej; i.src = s.photo; }); await updateDoc(doc(db, "shops", s.id), { thumb: th }); n++; } catch { /* photo illisible */ } } } alert(n + " miniature(s) créée(s)."); load(); }}>Créer les miniatures des photos</button>
+          <button className="btn line" onClick={diag}>Tester la base de données</button></div>
           {res.map((r) => <div key={r} className={r.startsWith("OK") ? "ok" : "err"} style={{ marginTop: 6 }}>{r}</div>)}</div>
       </>}
     </div></div>

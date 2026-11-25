@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Ic } from "./icons.jsx";
+import { TaxiLive, ChauffeurLive } from "./lot4.jsx";
 import { ART } from "./assets.js";
 import { Link, useParams } from "react-router-dom";
-import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, onSnapshot, orderBy, increment, deleteDoc, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, onSnapshot, orderBy, increment, deleteDoc, limit, query, where } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { deleteUser, updateProfile, sendPasswordResetEmail } from "firebase/auth";
 import { ADMIN_EMAIL } from "./firebaseConfig";
@@ -19,15 +20,15 @@ export function ThemeBtn() {
   const go = () => { const n = t === "dark" ? "light" : "dark"; localStorage.setItem("theme", n); document.documentElement.dataset.theme = n; setT(n); };
   return <button className="heart" onClick={go} aria-label="Mode sombre ou clair"><Ic n={t === "dark" ? "sun" : "moon"} /></button>;
 }
-export const Avatar = ({ s }) => s.photo
-  ? <img className="avatar" src={s.photo} alt="" />
+export const Avatar = ({ s }) => (s.thumb || s.photo)
+  ? <img className="avatar" src={s.thumb || s.photo} alt="" />
   : <div className="avatar">{(s.nom || "?").trim().charAt(0).toUpperCase()}</div>;
-export const compress = (file) => new Promise((res) => {
+export const compress = (file, max, q) => new Promise((res) => {
   const r = new FileReader();
   r.onload = () => { const i = new Image(); i.onload = () => {
-    const k = Math.min(1, 480 / Math.max(i.width, i.height)); const c = document.createElement("canvas");
+    const k = Math.min(1, (max || 480) / Math.max(i.width, i.height)); const c = document.createElement("canvas");
     c.width = i.width * k; c.height = i.height * k; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-    res(c.toDataURL("image/jpeg", 0.7)); }; i.src = r.result; };
+    res(c.toDataURL("image/jpeg", q || 0.7)); }; i.src = r.result; };
   r.readAsDataURL(file);
 });
 const wa = (n, t) => "https://wa.me/" + String(n || "").replace(/\D/g, "") + (t ? "?text=" + encodeURIComponent(t) : "");
@@ -88,6 +89,8 @@ export function Taxi({ kind = "Taxi", user }) {
         <input placeholder=" Où vas-tu ?" value={f.dest} onChange={(e) => setF({ ...f, dest: e.target.value })} />
         {kind === "Taxi" && <div className="row">{[["Taxi Moto", "moto"], ["Taxi", "car"], ["Taxi Voiture", "car"]].map(([k, ic]) => <button key={k} className={"chip" + (typ === k ? " on" : "")} onClick={() => setTyp(k)}><Ic n={ic} /> {k}</button>)}</div>}
       </div>
+      <TaxiLive user={user} ville={ville} depart={f.depart} dest={f.dest} typ={typ} kind={kind} />
+      <ChauffeurLive user={user} ville={ville} kind={kind} />
       {tarifs.length > 0 && <div className="card"><b>Tarifs indicatifs à {ville}</b>{tarifs.map((a, i) => <div key={i} className="meta">{a[1]} → {a[2]} : <b className="prix">{fmt(a[3])}</b></div>)}</div>}
       {shown.length === 0 && (
         <div className="center"><img className="art taxi-art" src={ART.taxi} alt="" />
@@ -217,7 +220,7 @@ export function Inbox({ user }) {
 
 export function StoriesBar() {
   const [l, setL] = useState([]); const [o, setO] = useState(null);
-  useEffect(() => { getDocs(query(collection(db, "stories"), where("expire", ">", Date.now()))).then((s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })))).catch(() => {}); }, []);
+  useEffect(() => { getDocs(query(collection(db, "stories"), where("expire", ">", Date.now()), limit(12))).then((s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })))).catch(() => {}); }, []);
   if (!l.length) return null;
   return (<>
     <div className="chips" style={{ marginBottom: 10 }}>{l.map((s) => <button key={s.id} className="chip" style={{ padding: 4, background: "none" }} onClick={() => setO(s)}><img src={s.photo} alt="" style={{ width: 60, height: 60, borderRadius: "50%", objectFit: "cover", border: "3px solid var(--orange)" }} /><div className="meta" style={{ fontSize: 12, maxWidth: 64, overflow: "hidden" }}>{s.shopNom}</div></button>)}</div>
@@ -249,7 +252,7 @@ export function Settings({ user }) {
       {user && <MonProfil user={user} />}
       {user && <MesArticles user={user} />}
       <div className="card"><b>Langue</b>
-        <select value={lang} onChange={(e) => { setLang(e.target.value); localStorage.setItem("lang", e.target.value); location.reload(); }}><option value="fr">Français</option><option value="en">English</option></select>
+        <select value={lang} onChange={(e) => { setLang(e.target.value); localStorage.setItem("lang", e.target.value); location.reload(); }}><option value="fr">Français</option><option value="en">English</option><option value="ee">Eʋegbe (Ewe)</option><option value="kbp">Kabiyè</option><option value="fon">Fon</option><option value="tw">Twi</option><option value="mos">Mooré</option></select>
         <div className="meta">Ewe, Kabyè, Fon, Twi, Mooré : bientôt.</div></div>
       <div className="card"><b>Taille du texte</b>
         <select value={size} onChange={(e) => { setSize(e.target.value); localStorage.setItem("size", e.target.value); document.documentElement.style.fontSize = e.target.value + "px"; }}><option value="14">Petit</option><option value="16">Moyen</option><option value="19">Grand</option><option value="22">Très grand</option></select></div>
@@ -260,7 +263,9 @@ export function Settings({ user }) {
   );
 }
 
+const consent = () => { if (localStorage.getItem("gps_ok")) return true; if (!confirm("NOVA-TOGO utilise ta position pour afficher les distances et trier les prestataires. Elle n'est pas enregistrée. Autoriser ?")) return false; localStorage.setItem("gps_ok", "1"); return true; };
 export const gps = (ok) => {
+  if (!consent()) return;
   if (!navigator.geolocation) return alert("Ce navigateur ne gère pas la localisation.");
   navigator.geolocation.getCurrentPosition(ok, (e) => alert(e.code === 1
     ? "La localisation est bloquée pour ce site. Touche le cadenas à côté de l'adresse > Autorisations > Position > Autoriser, puis recharge la page. Vérifie aussi que le GPS du téléphone est activé."
@@ -335,7 +340,7 @@ export function MesArticles({ user }) {
       {shops.map((sh) => (
         <div key={sh.id} style={{ marginTop: 12 }}><b>{sh.nom}</b>
           <div className="meta">Photo de la boutique</div>
-          <input type="file" accept="image/*" onChange={async (e) => { if (e.target.files[0]) { await updateDoc(doc(db, "shops", sh.id), { photo: await compress(e.target.files[0]) }); load(); } }} />
+          <input type="file" accept="image/*" onChange={async (e) => { if (e.target.files[0]) { await updateDoc(doc(db, "shops", sh.id), { photo: await compress(e.target.files[0]), thumb: await compress(e.target.files[0], 220, 0.6) }); load(); } }} />
           {(prods[sh.id] || []).length === 0 && <div className="meta">Aucun article. Ajoute-en depuis la fiche de la boutique.</div>}
           {(prods[sh.id] || []).map((p) => (
             <div key={p.id} className="glass" style={{ padding: 12, margin: "8px 0" }}><b>{p.nom}</b> <span className="prix">{fmt(p.prix)}</span>
@@ -355,6 +360,7 @@ export function useWatch() {
   const id = useRef(null);
   const start = () => {
     if (id.current != null) return;
+    if (!consent()) return;
     if (!navigator.geolocation) return alert("Ce navigateur ne gère pas la localisation.");
     id.current = navigator.geolocation.watchPosition(
       (p) => setPos((o) => (o && Math.abs(o.lat - p.coords.latitude) < 4e-5 && Math.abs(o.lng - p.coords.longitude) < 4e-5 ? o : { lat: p.coords.latitude, lng: p.coords.longitude })),

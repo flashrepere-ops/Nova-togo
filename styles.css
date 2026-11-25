@@ -286,3 +286,64 @@ html.eco .app::before,html.eco .app::after{display:none}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
 .dg .card::before{display:none}
 @media (max-width:430px){.btn-g.call .lbl{display:none}.btn-g.call{padding:10px 12px;font-size:15px}}
+
+/* ======================= FLUIDITÉ : effets coûteux retirés ======================= */
+.app::before,.app::after{display:none!important}
+.glass,.card,.pill,.rowlink,.tile,.panel,.btn-g,.chip,.rb,.titlebar,.mini-card,.conv,.bub,.kpi,.dash-top,.dash-foot,.chat-head,.annonce,.sponsor{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.glass::after,.card::after,.pill::after,.rowlink::after,.tile::after,.panel::after,.info::after,.banner::after,.btn-g::after,.chip::after,.rb::after,.titlebar::after,.mini-card::after,.btn::after,.orb::after,nav.bar::after{display:none!important}
+.card::before,.panel::before,.tile::before{display:none!important}
+.glass,.card,.pill,.rowlink,.tile,.panel,.btn-g,.chip,.rb,.titlebar,.mini-card,.conv{border:1px solid rgba(255,255,255,.26);background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.07) 50%,rgba(255,150,100,.14))}
+.gold-card{background:linear-gradient(135deg,rgba(255,215,0,.22),rgba(255,107,53,.2))}
+.chip.on{background:linear-gradient(135deg,#FF8A50,#B05BE0 60%,#7C3AED)}
+.pro,.card,.rowlink,.tile,.panel,.banner{animation:none!important}
+.mic,.pro .dot,.mm-pulse,.mm-pin,.pro .prem{animation:none!important}
+.pro{content-visibility:auto;contain-intrinsic-size:auto 430px;border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 2px 1px rgba(255,255,255,.7),inset 0 -3px 5px rgba(255,150,100,.6);transition:none}
+.pro::before,.pro::after{display:none!important}
+.pro-bg{animation:none!important;inset:0}
+.pro .info{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media (hover:hover){.pro{transition:transform .25s}.pro:hover{transform:translateY(-3px)}}
+nav.bar{background:linear-gradient(135deg,rgba(40,18,100,.88),rgba(70,28,120,.82))!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 24px rgba(10,3,40,.5)}
+nav.bar a{color:rgba(255,255,255,.72)}nav.bar a.on{color:#FFB38A}
+[data-theme=light] nav.bar{background:rgba(255,255,255,.9)!important}[data-theme=light] nav.bar a{color:#5B4B85}[data-theme=light] nav.bar a.on{color:#E8590C}
+.skel{height:300px;border-radius:34px;margin-bottom:18px;background:linear-gradient(100deg,rgba(255,255,255,.08) 30%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.08) 70%);background-size:300% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+.offbar{position:sticky;top:0;z-index:50;padding:8px 14px;text-align:center;background:#B45309;color:#fff;font-weight:700;font-size:13px}
+.faq-q{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+
+/* ======================= Barre de recherche et bulle du profil ======================= */
+.pill{min-height:68px;padding:8px 10px 8px 20px;border:1.5px solid rgba(255,255,255,.4);background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 55%,rgba(255,150,100,.18));box-shadow:inset 0 1.5px 1px rgba(255,255,255,.5),inset 0 -2px 4px rgba(255,150,100,.5),0 10px 22px rgba(12,3,45,.3)}
+.pill>span svg{width:30px;height:30px}.pill input{font-size:18px;color:#fff}.pill input::placeholder{color:rgba(255,255,255,.72)}
+[data-theme=light] .pill input{color:#1B1033}[data-theme=light] .pill input::placeholder{color:#6B5B95}
+.mic{width:56px;height:56px}
+.ava-ring{position:relative}
+.ava-ring .c{width:104px;height:104px;border:0;font-size:40px;position:relative;overflow:hidden;background:radial-gradient(circle at 35% 30%,#8B5CF6,#3B1A85 70%);box-shadow:0 0 0 3px rgba(255,255,255,.4),0 0 0 7px rgba(124,58,237,.35),0 0 30px rgba(255,107,53,.55)}
+.ava-ring .c::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 27% 18%,rgba(255,255,255,.9) 0,rgba(255,255,255,.22) 15%,transparent 33%),radial-gradient(circle at 80% 95%,rgba(255,120,60,.75),transparent 48%),linear-gradient(135deg,rgba(255,255,255,.2),transparent 45%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3),inset 0 -12px 22px rgba(255,120,60,.45)}
+.bolt{top:74px;right:-4px}
+
+/* ======================= Tableau de contrôle : disposition de la maquette ======================= */
+.dg2,.dg-left,.dg-right,.r1,.r2{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dg2 .card{margin:0}
+@media (min-width:900px){
+  .app.admin-mode{padding-left:0;background:#0A0A12}
+  .app.admin-mode nav.bar,.app.admin-mode .cart-fab{display:none!important}
+  .app.admin-mode .wrap.admin{max-width:none;padding:0}
+  .app.admin-mode .wrap.admin>.center{display:none}
+  .app.admin-mode .admin-wrap{display:grid;grid-template-columns:232px 1fr;gap:0;min-height:100vh;align-items:stretch}
+  .app.admin-mode .admin-tabs{position:sticky;top:0;height:100vh;overflow:auto;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:18px 12px;margin:0;background:#0E0E18;border-right:1px solid rgba(255,255,255,.07)}
+  .app.admin-mode .admin-tabs .chip{background:transparent;border:0;box-shadow:none;border-radius:10px;padding:12px 14px;font-weight:600;color:#D9D5EA;display:flex;align-items:center;gap:10px;text-align:left}
+  .app.admin-mode .admin-tabs .chip.on{background:linear-gradient(90deg,#FF8A50,#A78BFA);color:#fff}
+  .app.admin-mode .admin-tabs .side-bottom{margin-top:auto}
+  .app.admin-mode .admin-main{padding:16px 22px 26px;min-width:0}
+  .app.admin-mode .admin-main .card,.app.admin-mode .admin-main .glass{background:#11111C;border:1px solid rgba(255,255,255,.07);box-shadow:none;border-radius:12px}
+  .app.admin-mode .kpis{grid-template-columns:repeat(7,1fr);gap:12px}
+  .app.admin-mode .kpi{border-top:2px solid #7C3AED;border-radius:10px;background:linear-gradient(180deg,rgba(124,58,237,.16),#11111C 45%)}
+  .app.admin-mode .dash-top{border-radius:0;margin:-16px -22px 16px;border-width:0 0 1px;background:#0E0E18}
+  .app.admin-mode .banner{border-radius:12px}
+  .dg2{display:grid;grid-template-columns:3fr 1fr}
+  .r1{display:grid;grid-template-columns:1.25fr 1fr}.r2{display:grid;grid-template-columns:repeat(4,1fr)}
+  .r2 .card{padding:12px}.donut{width:110px;height:110px}.donut::after{inset:24px}
+}
+@media (min-width:900px){
+  .app.admin-mode .kpi b{font-size:22px;white-space:nowrap}
+  .app.admin-mode .donut::after{background:#11111C}
+}

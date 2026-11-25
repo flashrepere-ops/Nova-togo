@@ -141,16 +141,24 @@ export function Dashboard({ shops, users, orders, pay, stats, rep, dem, errs, on
         <Kpi ic="list" label="Panier moyen" value={fmt(panier)} sub={livrees.length + " commande(s) livrée(s)"} />
         <Kpi ic="star" label="Taux conversion" value={conv + "%"} sub={buyers + " acheteur(s)"} />
       </div>
-      <div className="dg">
-        <div className="card span2"><h2>Revenus — 12 mois</h2><div className="meta">Premium encaissé (orange) et volume des commandes livrées (violet)</div><AreaChart a={revPrem} b={revCmd} /></div>
-        <div className="card"><h2>Commandes par ville</h2>{villes.length === 0 && <div className="meta">Pas encore de commandes</div>}<div className="bars">{villes.map(([v, n]) => <div key={v} className="bcol"><b>{n}</b><i style={{ height: Math.max(8, (n / vmax) * 120) }} /><span>{v}</span></div>)}</div></div>
-        <div className="card"><h2>Méthodes de paiement</h2><Donut items={pays} /></div>
-        <div className="card"><h2>Notifications & alertes</h2>{alerts.map(([k, tx, to], i) => <button key={i} className={"alert al-" + k} onClick={() => to && onTab(to)}><Ic n={k === "ok" ? "check" : "bell"} /> {tx}</button>)}</div>
-        <div className="card"><h2>Catégories</h2><Donut items={cats} /></div>
-        <div className="card"><h2>Entonnoir de conversion</h2>{fun.map(([l, v], i) => <div key={l} className="fun"><div className="row between"><span>{l}</span><b>{v}{i > 0 && fun[0][1] ? " (" + Math.round((v / fun[0][1]) * 1000) / 10 + "%)" : ""}</b></div><div className="fbar"><i style={{ width: Math.max(3, (v / fmx) * 100) + "%" }} /></div></div>)}</div>
-        <div className="card"><h2>Carte en direct</h2><div className="meta">Boutiques et commandes par ville</div><CityMap counts={cityCount} /></div>
-        <div className="card"><h2>Heures actives</h2><div className="meta">Commandes par jour et par tranche horaire</div><Heat ords={ords} /></div>
-        <div className="card"><h2>Calendrier</h2><div className="meta">{MOIS[new Date().getMonth()]} {new Date().getFullYear()}</div><Calendrier events={events} /></div>
+      <div className="dg2">
+        <div className="dg-left">
+          <div className="r1">
+            <div className="card"><h2>Revenus — 12 mois</h2><div className="meta">Premium encaissé (orange) et volume des commandes livrées (violet)</div><AreaChart a={revPrem} b={revCmd} /></div>
+            <div className="card"><h2>Commandes par ville</h2>{villes.length === 0 && <div className="meta">Pas encore de commandes</div>}<div className="bars">{villes.map(([v, n]) => <div key={v} className="bcol"><b>{n}</b><i style={{ height: Math.max(8, (n / vmax) * 120) }} /><span>{v}</span></div>)}</div></div>
+          </div>
+          <div className="r2">
+            <div className="card"><h2>Catégories</h2><Donut items={cats} /></div>
+            <div className="card"><h2>Entonnoir de conversion</h2>{fun.map(([l, v], i) => <div key={l} className="fun"><div className="row between"><span>{l}</span><b>{v}{i > 0 && fun[0][1] ? " (" + Math.round((v / fun[0][1]) * 1000) / 10 + "%)" : ""}</b></div><div className="fbar"><i style={{ width: Math.max(3, (v / fmx) * 100) + "%" }} /></div></div>)}</div>
+            <div className="card"><h2>Carte en direct</h2><div className="meta">Boutiques et commandes par ville</div><CityMap counts={cityCount} /></div>
+            <div className="card"><h2>Heures actives</h2><div className="meta">Commandes par jour et par tranche horaire</div><Heat ords={ords} /></div>
+          </div>
+        </div>
+        <div className="dg-right">
+          <div className="card"><h2>Méthodes de paiement</h2><Donut items={pays} /></div>
+          <div className="card"><h2>Notifications & alertes</h2>{alerts.map(([k, tx, to], i) => <button key={i} className={"alert al-" + k} onClick={() => to && onTab(to)}><Ic n={k === "ok" ? "check" : "bell"} /> {tx}</button>)}</div>
+          <div className="card"><h2>Calendrier</h2><div className="meta">{MOIS[new Date().getMonth()]} {new Date().getFullYear()}</div><Calendrier events={events} /></div>
+        </div>
       </div>
       <div className="dash-foot glass">
         <span>NOVA-TOGO v3.5 • Données actualisées : {new Date().toLocaleString("fr-FR")}</span>

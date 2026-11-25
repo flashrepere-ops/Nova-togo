@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Ic } from "./icons.jsx";
 import { ART, ORB } from "./assets.js";
 import { Horaires, AddCart, ShareBox, ReviewTools, StatsCard, Bandeaux } from "./lot2.jsx";
+import { Reserver, InstallBtn } from "./lot4.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "firebase/auth";
-import { collection, doc, getDoc, getDocs, addDoc, setDoc, deleteDoc, updateDoc, increment, query, where, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, addDoc, setDoc, deleteDoc, updateDoc, increment, limit, query, where, serverTimestamp } from "firebase/firestore";
 import { auth, db, google } from "./firebase";
 import { ADMIN_EMAIL } from "./firebaseConfig";
 import { VILLES, CATEGORIES, DOMAINES, DOM_OF, champsDe, PAYS, EQUIP, QUARTIERS_LOME, isPrem, ouvert, norm, expand, fmt, dist, t } from "./data";
@@ -18,7 +19,7 @@ function ShopCard({ s, pos, locate }) {
   const eta = s.km != null ? Math.max(2, Math.round(((s.km * 1.3) / 25) * 60)) : null;
   return (
     <div className="pro">
-      <div className="pro-bg" style={s.photo ? { backgroundImage: "url(" + s.photo + ")" } : undefined}>{!s.photo && <span className="pro-letter">{initial(s.nom)}</span>}</div>
+      <div className="pro-bg" style={s.thumb || s.photo ? { backgroundImage: "url(" + (s.thumb || s.photo) + ")" } : undefined}>{!(s.thumb || s.photo) && <span className="pro-letter">{initial(s.nom)}</span>}</div>
       <Link to={"/boutique/" + s.id} className="pro-link" aria-label={s.nom} />
       <MiniMap pos={pos} shop={s} label={"Autour de vous" + (s.km != null ? " • " + dist(s.km) : "")} onLocate={locate} />
       <div className="glass info">
@@ -51,7 +52,8 @@ export function Home({ user }) {
   const [tri, setTri] = useState("reco");
   const [openOnly, setOpenOnly] = useState(false);
   const [quartier, setQuartier] = useState("");
-  const [visible, setVisible] = useState(12);
+  const [visible, setVisible] = useState(8);
+  const [showF, setShowF] = useState(false);
   const [hist, setHist] = useState(() => { try { return JSON.parse(localStorage.getItem("hist")) || []; } catch { return []; } });
   useEffect(() => {
     const w = q.trim(); if (w.length < 3) return undefined;
@@ -65,7 +67,7 @@ export function Home({ user }) {
   useEffect(() => {
     localStorage.setItem("ville", ville);
     setLoading(true); setErr("");
-    getDocs(query(collection(db, "shops"), where("statut", "==", "valide"), where("ville", "==", ville)))
+    getDocs(query(collection(db, "shops"), where("statut", "==", "valide"), where("ville", "==", ville), limit(80)))
       .then((s) => setShops(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
       .catch(() => setErr("Impossible de charger. Vérifie ta connexion."))
       .finally(() => setLoading(false));
@@ -91,25 +93,30 @@ export function Home({ user }) {
       <div className="glass pill"><span><Ic n="search" /></span><input placeholder="Rechercher un service…" value={q} onChange={(e) => setQ(e.target.value)} /><button className="mic" onClick={() => voice(setQ)}><Ic n="mic" /><small>Voix</small></button></div>
       {!q && hist.length > 0 && <div className="chips">{hist.map((h) => <button key={h} className="chip" onClick={() => setQ(h)}>{h}</button>)}</div>}
       <div className="orbs">{[["/taxi", "taxi", "Taxi"], ["/livraison", "box", "Livraison"], ["/urgence", "sos", "Urgence SOS"]].map(([to, k, l]) => <Link key={to} to={to} className="orb-img" aria-label={l}><img src={ORB[k]} alt={l} /></Link>)}</div>
+      <InstallBtn />
       <Bandeaux ville={ville} />
       <StoriesBar />
       <h2>Catégories</h2>
       <div className="chips"><button className={"chip" + (!dom ? " on" : "")} onClick={() => { setDom(""); setCat(""); }}>Tout</button>{Object.keys(DOMAINES).map((d) => <button key={d} className={"chip" + (dom === d ? " on" : "")} onClick={() => { setDom(d); setCat(""); }}>{d}</button>)}</div>
       {dom && <div className="chips"><button className={"chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Tous</button>{DOMAINES[dom].map((c) => <button key={c} className={"chip" + (cat === c ? " on" : "")} onClick={() => setCat(c)}>{c}</button>)}</div>}
       <div className="row" style={{ marginBottom: 8 }}>
-        <select style={{ width: "auto", marginBottom: 0 }} value={pays} onChange={(e) => { localStorage.setItem("pays", e.target.value); setPays(e.target.value); setVille(PAYS[e.target.value].v[0]); }}>{Object.keys(PAYS).map((x) => <option key={x}>{x}</option>)}</select>
-        <select style={{ width: "auto", marginBottom: 0 }} value={ville} onChange={(e) => setVille(e.target.value)}>{PAYS[pays].v.map((v) => <option key={v}>{v}</option>)}</select>
+        <button className={"chip" + (showF ? " on" : "")} onClick={() => setShowF(!showF)}><Ic n="gear" /> Filtres</button>
         <button className="chip" onClick={() => { startGps(); setTri("proche"); }}><Ic n="pin" /> Plus proches</button>
-        {cat === "Hôtel" && EQUIP.map((e) => <button key={e} className={"chip" + (equip.includes(e) ? " on" : "")} onClick={() => setEquip(equip.includes(e) ? equip.filter((x) => x !== e) : [...equip, e])}>{e}</button>)}
-      </div>
-      {cat === "Hôtel" && <input type="number" placeholder="Prix maximum (F)" value={maxp} onChange={(e) => setMaxp(e.target.value)} />}
-      <div className="row" style={{ marginBottom: 8 }}>
-        <select style={{ width: "auto", marginBottom: 0 }} value={tri} onChange={(e) => setTri(e.target.value)}><option value="reco">Recommandés</option><option value="proche">Plus proches</option><option value="note">Mieux notés</option></select>
         <button className={"chip" + (openOnly ? " on" : "")} onClick={() => setOpenOnly(!openOnly)}>Ouvert maintenant</button>
-        {quartiers.length > 0 && <select style={{ width: "auto", marginBottom: 0 }} value={quartier} onChange={(e) => setQuartier(e.target.value)}><option value="">Tous les quartiers</option>{quartiers.map((x) => <option key={x}>{x}</option>)}</select>}
       </div>
+      {showF && <div className="card">
+        <div className="row">
+          <select style={{ width: "auto", marginBottom: 0 }} value={pays} onChange={(e) => { localStorage.setItem("pays", e.target.value); setPays(e.target.value); setVille(PAYS[e.target.value].v[0]); }}>{Object.keys(PAYS).map((x) => <option key={x}>{x}</option>)}</select>
+          <select style={{ width: "auto", marginBottom: 0 }} value={ville} onChange={(e) => setVille(e.target.value)}>{PAYS[pays].v.map((v) => <option key={v}>{v}</option>)}</select>
+        </div>
+        <div className="row" style={{ marginTop: 10 }}>
+          <select style={{ width: "auto", marginBottom: 0 }} value={tri} onChange={(e) => setTri(e.target.value)}><option value="reco">Recommandés</option><option value="proche">Plus proches</option><option value="note">Mieux notés</option></select>
+          {quartiers.length > 0 && <select style={{ width: "auto", marginBottom: 0 }} value={quartier} onChange={(e) => setQuartier(e.target.value)}><option value="">Tous les quartiers</option>{quartiers.map((x) => <option key={x}>{x}</option>)}</select>}
+        </div>
+        {cat === "Hôtel" && <div style={{ marginTop: 10 }}><div className="chips">{EQUIP.map((e) => <button key={e} className={"chip" + (equip.includes(e) ? " on" : "")} onClick={() => setEquip(equip.includes(e) ? equip.filter((x) => x !== e) : [...equip, e])}>{e}</button>)}</div><input type="number" placeholder="Prix maximum (F)" value={maxp} onChange={(e) => setMaxp(e.target.value)} /></div>}
+      </div>}
       <div className="row between"><h2>Prestataires à proximité</h2><Link className="link" to="/voir-tout">Voir tout ›</Link></div>
-      {loading && <div className="muted">Chargement…</div>}
+      {loading && [1, 2].map((k) => <div key={k} className="skel" />)}
       {err && <div className="err">{err}</div>}
       {!loading && !err && list.length === 0 && <div className="muted">Aucun commerçant ici pour le moment.<br /><Link className="link" to="/devenir-commercant">Inscris ta boutique gratuitement</Link></div>}
       <div className="grid">{list.slice(0, visible).map((s) => <ShopCard key={s.id} s={s} pos={pos} locate={startGps} />)}</div>
@@ -194,6 +201,7 @@ export function ShopPage({ user }) {
         {shop.lat != null && <a className="btn-g" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/dir/?api=1&destination=" + shop.lat + "," + shop.lng}><Ic n="pin" /> Itinéraire</a>}
         <ShareBox shop={shop} />{!mine && <ReportBtn user={user} type="boutique" shopId={id} />}
       </div>
+      <Reserver shop={shop} user={user} />
       {mine && !isPrem(shop) && <PremiumCard shop={shop} />}
       {mine && <StatsCard shop={shop} />}
       {mine && <StoryAdd shop={shop} />}
@@ -361,7 +369,7 @@ export function NewShop({ user }) {
       {(champsDe(f.categorie) || []).length > 0 && <div className="card"><b>Informations pour {f.categorie}</b>{champsDe(f.categorie).map((c) => c.options
         ? <select key={c.k} value={f.extra[c.k] || ""} onChange={(e) => setF({ ...f, extra: { ...f.extra, [c.k]: e.target.value } })}><option value="">{c.label}…</option>{c.options.map((o) => <option key={o}>{o}</option>)}</select>
         : <input key={c.k} type={c.t || "text"} required={c.req} placeholder={c.label + (c.req ? " *" : "")} value={f.extra[c.k] || ""} onChange={(e) => setF({ ...f, extra: { ...f.extra, [c.k]: e.target.value } })} />)}</div>}
-      <label className="meta">Photo de la boutique (facultatif)<input type="file" accept="image/*" onChange={async (e) => e.target.files[0] && setF({ ...f, photo: await compress(e.target.files[0]) })} /></label>
+      <label className="meta">Photo de la boutique (facultatif)<input type="file" accept="image/*" onChange={async (e) => e.target.files[0] && setF({ ...f, photo: await compress(e.target.files[0]), thumb: await compress(e.target.files[0], 220, 0.6) })} /></label>
       {f.photo && <img src={f.photo} alt="" style={{ width: 90, borderRadius: 12, marginBottom: 10 }} />}
       <label className="meta"><input type="checkbox" style={{ width: "auto", marginRight: 8 }} checked={f.ok} onChange={(e) => setF({ ...f, ok: e.target.checked })} />J'accepte que mon numéro soit affiché</label>
       <label className="meta"><input type="checkbox" style={{ width: "auto", marginRight: 8 }} checked={f.charte} onChange={(e) => setF({ ...f, charte: e.target.checked })} />J'accepte la <Link className="link" to="/charte">charte du commerçant</Link></label>
