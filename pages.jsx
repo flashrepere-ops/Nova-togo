@@ -3,17 +3,18 @@ import { Ic } from "./icons.jsx";
 import { ART, ORB } from "./assets.js";
 import { Horaires, AddCart, ShareBox, ReviewTools, StatsCard, Bandeaux } from "./lot2.jsx";
 import { Reserver, InstallBtn } from "./lot4.jsx";
+import { Checklist } from "./lot5.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, addDoc, setDoc, deleteDoc, updateDoc, increment, limit, query, where, serverTimestamp } from "firebase/firestore";
 import { auth, db, google } from "./firebase";
 import { ADMIN_EMAIL } from "./firebaseConfig";
-import { VILLES, CATEGORIES, DOMAINES, DOM_OF, champsDe, PAYS, EQUIP, QUARTIERS_LOME, isPrem, ouvert, norm, expand, fmt, dist, t } from "./data";
+import { VILLES, CATEGORIES, DOMAINES, DOM_OF, champsDe, PAYS, EQUIP, QUARTIERS_LOME, isPrem, isPlus, rank, ouvert, norm, expand, fmt, dist, t } from "./data";
 import { Avatar, compress, voice, Price, orderProduct, StoriesBar, StoryAdd, km, PremiumCard, gps, useWatch, MiniMap, track, useSettings, ReportBtn } from "./extra.jsx";
 
 const initial = (s) => (s || "?").trim().charAt(0).toUpperCase();
 const waLink = (n) => "https://wa.me/" + String(n || "").replace(/\D/g, "");
-const sorted = (l) => [...l].sort((a, b) => (isPrem(b) ? 1 : 0) - (isPrem(a) ? 1 : 0));
+const sorted = (l) => [...l].sort((a, b) => rank(b) - rank(a));
 
 function ShopCard({ s, pos, locate }) {
   const eta = s.km != null ? Math.max(2, Math.round(((s.km * 1.3) / 25) * 60)) : null;
@@ -23,8 +24,8 @@ function ShopCard({ s, pos, locate }) {
       <Link to={"/boutique/" + s.id} className="pro-link" aria-label={s.nom} />
       <MiniMap pos={pos} shop={s} label={"Autour de vous" + (s.km != null ? " • " + dist(s.km) : "")} onLocate={locate} />
       <div className="glass info">
-        {isPrem(s) && <span className="prem"><Ic n="crown" fill /> PREMIUM</span>}
-        <b>{s.nom}{s.verifie && <span className="verif" title="Vérifié"><Ic n="check" /></span>}{isPrem(s) && " • PREMIUM"}</b>
+        {isPrem(s) && <span className="prem"><Ic n="crown" fill /> {s.plus ? "PREMIUM PLUS" : "PREMIUM"}</span>}
+        <b>{s.nom}{s.verifie && <span className="verif" title="Vérifié"><Ic n="check" /></span>}{isPrem(s) && (s.plus ? " • PLUS" : " • PREMIUM")}</b>
         <div>{s.categorie} • {s.quartier}, {s.ville}</div>
         <div className="info-row">
           <span><Ic n="star" /> {s.noteCount ? (s.noteSum / s.noteCount).toFixed(1) + " • " + s.noteCount + " avis" : "Nouveau"}</span>
@@ -133,7 +134,7 @@ export function ShopPage({ user }) {
   const [reviews, setReviews] = useState([]);
   const [fav, setFav] = useState(false);
   const [p, setP] = useState({ nom: "", prix: "", promo: "", fin: "", description: "", photos: [], stock: "", variantes: "", cat: "" });
-  const [r, setR] = useState({ etoiles: 5, commentaire: "" });
+  const [r, setR] = useState({ etoiles: 5, commentaire: "", photo: "" });
 
   const load = async () => {
     const s = await getDoc(doc(db, "shops", id));
@@ -158,7 +159,7 @@ export function ShopPage({ user }) {
   };
   const addProduct = async (e) => {
     e.preventDefault();
-    const max = isPrem(shop) ? 10 : 3;
+    const max = isPlus(shop) ? 20 : isPrem(shop) ? 10 : 3;
     if (products.length >= max) return alert("Limite de " + max + " produits. Passe en Premium pour en ajouter plus.");
     await addDoc(collection(db, "shops", id, "products"), { nom: p.nom, prix: Number(p.prix), prix_promo: p.promo ? Number(p.promo) : null, fin: p.fin ? new Date(p.fin + "T23:59:59").getTime() : null, description: p.description, photos: p.photos || [], stock: p.stock === "" ? null : Number(p.stock), variantes: p.variantes, cat: p.cat });
     setP({ nom: "", prix: "", promo: "", fin: "", description: "", photos: [], stock: "", variantes: "", cat: "" }); load();
@@ -167,9 +168,9 @@ export function ShopPage({ user }) {
     e.preventDefault();
     if (!user) return alert("Connecte-toi pour donner ton avis.");
     const ver = !(await getDocs(query(collection(db, "orders"), where("clientId", "==", user.uid), where("shopId", "==", id), where("statut", "==", "livree")))).empty;
-    await addDoc(collection(db, "shops", id, "reviews"), { userId: user.uid, auteur: user.displayName || "Client", verifie: ver, etoiles: Number(r.etoiles), commentaire: r.commentaire, date: serverTimestamp() });
+    await addDoc(collection(db, "shops", id, "reviews"), { userId: user.uid, auteur: user.displayName || "Client", verifie: ver, etoiles: Number(r.etoiles), commentaire: r.commentaire, ...(r.photo ? { photo: r.photo } : {}), date: serverTimestamp() });
     try { await updateDoc(doc(db, "shops", id), { noteSum: increment(Number(r.etoiles)), noteCount: increment(1) }); } catch {}
-    setR({ etoiles: 5, commentaire: "" }); load();
+    setR({ etoiles: 5, commentaire: "", photo: "" }); load();
   };
 
   return (
@@ -199,7 +200,7 @@ export function ShopPage({ user }) {
       </div>
       <div className="row" style={{ marginBottom: 14 }}>
         {shop.lat != null && <a className="btn-g" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/dir/?api=1&destination=" + shop.lat + "," + shop.lng}><Ic n="pin" /> Itinéraire</a>}
-        <ShareBox shop={shop} />{!mine && <ReportBtn user={user} type="boutique" shopId={id} />}
+        <ShareBox shop={shop} />{!mine && <ReportBtn user={user} type="boutique" shopId={id} />}{mine && <Link className="btn-g" to={"/affiche/" + id}>Affiche QR</Link>}
       </div>
       <Reserver shop={shop} user={user} />
       {mine && !isPrem(shop) && <PremiumCard shop={shop} />}
@@ -237,13 +238,14 @@ export function ShopPage({ user }) {
 
       <h2>Avis</h2>
       {reviews.map((x) => (
-        <div className="card" key={x.id}><b>{x.auteur}</b>{x.verifie && <span className="ok"> <Ic n="check" /> Vérifié</span>} <span className="star">{"★".repeat(x.etoiles)}</span><div className="meta">{x.commentaire}</div><ReviewTools shopId={id} r={x} user={user} onDone={load} mod={user?.email === ADMIN_EMAIL} /></div>
+        <div className="card" key={x.id}><b>{x.auteur}</b>{x.verifie && <span className="ok"> <Ic n="check" /> Vérifié</span>} <span className="star">{"★".repeat(x.etoiles)}</span><div className="meta">{x.commentaire}</div><ReviewTools shopId={id} r={x} user={user} onDone={load} mod={user?.email === ADMIN_EMAIL} mine={mine} /></div>
       ))}
       <div className="card">
         <div className="row between"><span className="chip">Évaluation globale</span><b className="star">{moy || "—"} {[1, 2, 3, 4, 5].map((n) => <Ic key={n} n="star" fill={n <= Math.round(moy || 0)} />)}</b></div>
         <form onSubmit={addReview}>
           <div className="center"><b>Donnez votre avis</b><div>{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} className={"star-btn" + (r.etoiles >= n ? " on" : "")} onClick={() => setR({ ...r, etoiles: n })}><Ic n="star" fill={r.etoiles >= n} /></button>)}</div></div>
           <input placeholder="Ton avis" value={r.commentaire} onChange={(e) => setR({ ...r, commentaire: e.target.value })} />
+          <label className="meta">Photo (facultatif)<input type="file" accept="image/*" onChange={async (e) => e.target.files[0] && setR({ ...r, photo: await compress(e.target.files[0]) })} /></label>
           <button className="btn big">Publier mon avis</button>
         </form>
       </div>
@@ -314,11 +316,12 @@ export function Profile({ user }) {
       {row("/commandes", "box", "linear-gradient(135deg,#7C3AED,#3B82F6)", "Mes commandes et points NOVA")}
       {row("/messages", "chat", "linear-gradient(135deg,#6366F1,#7C3AED)", "Mes messages")}
       {row("/parametres", "gear", "linear-gradient(135deg,#16A34A,#4ADE80)", "Paramètres")}
+      {row("/guide", "list", "linear-gradient(135deg,#FF6B35,#FACC15)", "Guide du commerçant")}
       <a className="glass rowlink" target="_blank" rel="noreferrer" href={"https://wa.me/?text=" + encodeURIComponent("Télécharge NOVA-TOGO, l'app pour trouver tout au Togo : taxi, hôtel, pharmacie, marché, livraison. " + location.href.split("#")[0] + "#/?ref=" + user.uid)}><span className="ico" style={{ background: "#22C55E" }}><Ic n="whatsapp" /></span><b>Inviter un ami sur WhatsApp</b><span>›</span></a>
       <div className="sub" style={{ margin: "10px 4px 6px" }}>Boutique</div>
       <div className="dash">
         <div className="row"><span className="ico" style={{ background: "linear-gradient(135deg,#EF4444,#FF6B35)" }}><Ic n="store" /></span><div><b style={{ fontSize: 19 }}>Mes boutiques</b>{mes.length === 0 && <div className="meta">Pas encore de boutique</div>}</div></div>
-        {mes.map((s) => <div key={s.id} style={{ margin: "8px 0" }}><Link className="link" to={"/boutique/" + s.id}>{s.nom}</Link> <span className="meta">{s.statut === "valide" ? <><Ic n="check" /> Visible</> : <><Ic n="clock" /> En attente (24 h)</>}</span></div>)}
+        {mes.map((s) => <div key={s.id} style={{ margin: "8px 0" }}><Link className="link" to={"/boutique/" + s.id}>{s.nom}</Link> <span className="meta">{s.statut === "valide" ? <><Ic n="check" /> Visible</> : <><Ic n="clock" /> En attente (24 h)</>}</span><Checklist shop={s} user={user} /></div>)}
         {mes.filter((s) => isPrem(s) && s.premium_fin && s.premium_fin - Date.now() < 3 * 864e5).map((s) => <div key={s.id} className="card gold-card">Ton Premium « {s.nom} » se termine le {new Date(s.premium_fin).toLocaleDateString("fr-FR")}. Renouvelle-le pour garder ton badge.</div>)}
         {mes.filter((s) => s.statut === "valide" && !isPrem(s)).slice(0, 1).map((s) => <PremiumCard key={s.id} shop={s} />)}
         <Link className="btn big" to="/devenir-commercant" style={{ marginTop: 10 }}>+ En créer une</Link>
@@ -332,7 +335,7 @@ export function Profile({ user }) {
 export function NewShop({ user }) {
   const nav = useNavigate();
   const cfg = useSettings();
-  const [f, setF] = useState({ nom: "", categorie: CATEGORIES[0], whatsapp: "", quartier: "", ville: localStorage.getItem("ville") || "Lomé", description: "", horaires: "", photo: "", equip: [], prix_min: "", lat: null, lng: null, extra: {}, h: { o: "08:00", f: "18:00", j: [1, 2, 3, 4, 5, 6] }, charte: false, ok: false });
+  const [f, setF] = useState({ nom: "", categorie: CATEGORIES[0], whatsapp: "", quartier: "", ville: localStorage.getItem("ville") || "Lomé", description: "", horaires: "", photo: "", equip: [], prix_min: "", lat: null, lng: null, piece: "", extra: {}, h: { o: "08:00", f: "18:00", j: [1, 2, 3, 4, 5, 6] }, charte: false, ok: false });
   const [err, setErr] = useState("");
   if (!user) return <div className="wrap"><div className="card muted">Connecte-toi pour inscrire ta boutique (gratuit).<br /><br /><Link className="btn" to="/connexion">Se connecter</Link></div></div>;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -340,16 +343,18 @@ export function NewShop({ user }) {
     e.preventDefault();
     if (!f.ok) return setErr("Coche la case pour afficher ton numéro.");
     if (!f.charte) return setErr("Accepte la charte du commerçant.");
+    if (cfg.verifObligatoire && !f.piece) return setErr("La photo de la pièce d'identité est obligatoire.");
     const num = f.whatsapp.replace(/[\s.-]/g, "");
     if (!/^\+?\d{8,15}$/.test(num)) return setErr("Numéro invalide. Exemple : +22890000000.");
     if ((cfg.blacklist || "").split(",").map((x) => x.trim().replace(/\s/g, "")).filter(Boolean).includes(num)) return setErr("Ce numéro ne peut pas être inscrit.");
     try {
-      const { ok, ...data } = f;
+      const { ok, piece, ...data } = f;
       data.whatsapp = num; data.horaires = f.h.o + " - " + f.h.f;
       data.extra = Object.fromEntries((champsDe(f.categorie) || []).map((c) => [c.k, f.extra[c.k] || ""]));
-      await addDoc(collection(db, "shops"), { ...data, ownerId: user.uid, pays: "Togo", statut: "en_attente", premium: false, date_creation: serverTimestamp() });
+      const ref = await addDoc(collection(db, "shops"), { ...data, ownerId: user.uid, pays: "Togo", statut: "en_attente", premium: false, date_creation: serverTimestamp() });
+      if (piece) await setDoc(doc(db, "verifications", ref.id), { ownerId: user.uid, shopNom: f.nom, piece, statut: "en_attente", date: serverTimestamp() }).catch(() => {});
       alert("Félicitations ! Ta boutique est en attente de validation. Tu seras visible dans 24 h.");
-      nav("/profil");
+      nav("/guide");
     } catch { setErr("Enregistrement impossible. Réessaie."); }
   };
   return (
@@ -373,6 +378,9 @@ export function NewShop({ user }) {
       {f.photo && <img src={f.photo} alt="" style={{ width: 90, borderRadius: 12, marginBottom: 10 }} />}
       <label className="meta"><input type="checkbox" style={{ width: "auto", marginRight: 8 }} checked={f.ok} onChange={(e) => setF({ ...f, ok: e.target.checked })} />J'accepte que mon numéro soit affiché</label>
       <label className="meta"><input type="checkbox" style={{ width: "auto", marginRight: 8 }} checked={f.charte} onChange={(e) => setF({ ...f, charte: e.target.checked })} />J'accepte la <Link className="link" to="/charte">charte du commerçant</Link></label>
+      <div className="card"><b>{cfg.verifObligatoire ? "Pièce d'identité (obligatoire)" : "Badge Vérifié (facultatif)"}</b>
+        <div className="meta" style={{ margin: "6px 0" }}>Photo d'une pièce d'identité. Elle n'est vue que par l'administrateur et supprimée après vérification.</div>
+        <input type="file" accept="image/*" required={!!cfg.verifObligatoire} onChange={async (e) => e.target.files[0] && setF({ ...f, piece: await compress(e.target.files[0], 900, 0.7) })} />{f.piece && <div className="ok">Photo ajoutée</div>}</div>
       {err && <div className="err">{err}</div>}
       <button className="btn big" style={{ marginTop: 10 }}>INSCRIRE MA BOUTIQUE</button>
     </form>

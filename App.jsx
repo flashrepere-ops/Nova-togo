@@ -8,6 +8,7 @@ import { collection, addDoc, doc, getDoc, setDoc, serverTimestamp } from "fireba
 import { t, addMetiers } from "./data";
 import { Splash, usePresence, InboxPro, ChatView } from "./lot3.jsx";
 import { OfflineBar, Aide } from "./lot4.jsx";
+import { Guide, Affiche } from "./lot5.jsx";
 import { useLang } from "./i18n.jsx";
 import { Panier, Commandes, ChatPro, Parametres, VoirTout, Notifications, Legal, CartFab, useBadges } from "./lot2.jsx";
 import { Urgence, Taxi, Orders, Chat, Inbox, Settings, ThemeBtn, initTheme } from "./extra.jsx";
@@ -75,6 +76,8 @@ export default function App() {
         <Route path="/voir-tout" element={<VoirTout />} />
         <Route path="/notifications" element={<Notifications user={vu} />} />
         <Route path="/aide" element={<Aide />} />
+        <Route path="/guide" element={<Guide />} />
+        <Route path="/affiche/:id" element={<Affiche />} />
         <Route path="/conditions" element={<Legal kind="conditions" />} />
         <Route path="/confidentialite" element={<Legal kind="confidentialite" />} />
         <Route path="/charte" element={<Legal kind="charte" />} />

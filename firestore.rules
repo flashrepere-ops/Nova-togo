@@ -34,7 +34,7 @@ service cloud.firestore {
                     // Propriétaire : tout sauf les champs protégés.
                     || (signedIn() && resource.data.ownerId == request.auth.uid
                         && !request.resource.data.diff(resource.data).affectedKeys()
-                             .hasAny(["statut", "premium", "premium_fin", "ownerId", "noteSum", "noteCount", "verifie", "essai_utilise"]))
+                             .hasAny(["statut", "premium", "premium_fin", "ownerId", "noteSum", "noteCount", "verifie", "essai_utilise", "plus"]))
                     // Note moyenne : un avis = +1, étoiles de 1 à 5.
                     || (signedIn()
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["noteSum", "noteCount"])
@@ -54,7 +54,13 @@ service cloud.firestore {
         allow create: if signedIn() && notBlocked()
                       && request.resource.data.userId == request.auth.uid
                       && request.resource.data.etoiles is number
-                      && request.resource.data.etoiles >= 1 && request.resource.data.etoiles <= 5;
+                      && request.resource.data.etoiles >= 1 && request.resource.data.etoiles <= 5
+                      && (!("photo" in request.resource.data) || request.resource.data.photo.size() <= 300000);
+        // Le commerçant répond à un avis (400 caractères maximum).
+        allow update: if signedIn()
+                      && get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["reponse", "reponseDate"])
+                      && request.resource.data.reponse.size() <= 400;
         allow delete: if staff() || (signedIn() && resource.data.userId == request.auth.uid);
       }
     }
@@ -179,6 +185,23 @@ service cloud.firestore {
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "motif"])
                       && request.resource.data.statut == "annulee"));
       allow delete: if isAdmin();
+    }
+
+    // ---------- VÉRIFICATION D'IDENTITÉ (facultative, décidée par l'admin) ----------
+    match /verifications/{shopId} {
+      allow create: if signedIn() && notBlocked()
+                    && request.resource.data.ownerId == request.auth.uid
+                    && get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid
+                    && request.resource.data.statut == "en_attente"
+                    && request.resource.data.piece is string && request.resource.data.piece.size() <= 600000;
+      allow update: if isAdmin()
+                    || (signedIn() && resource.data.ownerId == request.auth.uid
+                        && resource.data.statut != "acceptee"
+                        && request.resource.data.ownerId == request.auth.uid
+                        && request.resource.data.statut == "en_attente"
+                        && request.resource.data.piece is string && request.resource.data.piece.size() <= 600000);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
     }
 
     // ---------- SIGNALEMENTS ----------

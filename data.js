@@ -110,3 +110,6 @@ export const addMetiers = (list) => (list || []).forEach(({ domaine, nom }) => {
   if (!DOMAINES[domaine] || CATEGORIES.includes(nom)) return;
   DOMAINES[domaine].push(nom); CATEGORIES.push(nom); DOM_OF[nom] = domaine;
 });
+
+export const isPlus = (s) => isPrem(s) && !!s.plus;
+export const rank = (s) => (isPlus(s) ? 2 : isPrem(s) ? 1 : 0);

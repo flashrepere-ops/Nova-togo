@@ -7,7 +7,7 @@ import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, serverTime
 import { auth, db } from "./firebase";
 import { deleteUser, updateProfile, sendPasswordResetEmail } from "firebase/auth";
 import { ADMIN_EMAIL } from "./firebaseConfig";
-import { VILLES, fmt, isPrem } from "./data";
+import { VILLES, fmt, isPrem, rank } from "./data";
 
 export const initTheme = () => {
   document.documentElement.style.fontSize = (localStorage.getItem("size") || "16") + "px";
@@ -71,7 +71,7 @@ export function Taxi({ kind = "Taxi", user }) {
   const cfg = useSettings();
   useEffect(() => {
     getDocs(query(collection(db, "shops"), where("statut", "==", "valide"), where("ville", "==", ville)))
-      .then((s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.categorie?.startsWith(kind)).sort((a, b) => (isPrem(b) ? 1 : 0) - (isPrem(a) ? 1 : 0))))
+      .then((s) => setL(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.categorie?.startsWith(kind)).sort((a, b) => rank(b) - rank(a))))
       .catch(() => setL([]));
   }, [ville]);
   const msg = "Bonjour, " + (kind === "Taxi" ? "je veux un taxi" : "je veux une livraison") + " à " + ville + ". Départ : " + f.depart + ". Destination : " + f.dest + ". Personnes : " + f.pers + ". (NOVA-TOGO)";
@@ -273,7 +273,7 @@ export const gps = (ok) => {
 };
 
 export const useSettings = () => {
-  const [s, setS] = useState({ premium: 1000, annuel: 10000, whatsapp: "+22872230580", email: ADMIN_EMAIL, flooz: "", tarifs: "", blacklist: "", codes: "" });
+  const [s, setS] = useState({ premium: 1000, annuel: 10000, plus: 2500, whatsapp: "+22872230580", email: ADMIN_EMAIL, flooz: "", tarifs: "", blacklist: "", codes: "", verifObligatoire: false, lienPaiement: "", modeles: "" });
   useEffect(() => { getDoc(doc(db, "settings", "app")).then((d) => d.exists() && setS((o) => { const x = { ...o, ...d.data() }; return { ...x, whatsapp: x.whatsapp || o.whatsapp, email: x.email || o.email }; })).catch(() => {}); }, []);
   return s;
 };
@@ -293,6 +293,8 @@ export function PremiumCard({ shop }) {
         <a className="btn gold" target="_blank" rel="noreferrer" href={cfg.whatsapp ? wa(cfg.whatsapp, msg) : "#"} onClick={(e) => { if (!cfg.whatsapp) { e.preventDefault(); alert("Le numéro WhatsApp n'est pas encore configuré. Utilise l'email."); } }}><Ic n="whatsapp" /> Payer le Premium</a>
         <a className="btn line" href={"mailto:" + cfg.email + "?subject=" + encodeURIComponent("Premium NOVA-TOGO") + "&body=" + encodeURIComponent(msg)}>Écrire par email</a>
       </div>
+      {cfg.lienPaiement && <a className="btn" style={{ marginTop: 8, display: "inline-block" }} href={cfg.lienPaiement} target="_blank" rel="noreferrer">Payer en ligne</a>}
+      <div className="meta" style={{ marginTop: 8 }}>Premium Plus ({fmt(cfg.plus)} / mois) : toujours en premier dans ta ville, 20 produits et badge Plus.</div>
       {cfg.flooz && <div className="meta" style={{ marginTop: 8 }}>Paiement Flooz / Yas : {cfg.flooz}</div>}
       <div className="meta" style={{ marginTop: 8 }}>Ou {fmt(cfg.annuel)} pour 12 mois.</div>
       <div className="row" style={{ marginTop: 8 }}>

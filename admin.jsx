@@ -6,8 +6,10 @@ import { auth, db } from "./firebase";
 import { TradEditor } from "./i18n.jsx";
 import { ADMIN_EMAIL } from "./firebaseConfig";
 import { fmt, isPrem, DOMAINES } from "./data";
+const MODELES = [["Bienvenue", "Bonjour {nom}, bienvenue sur NOVA-TOGO ! Ta boutique est en cours de validation. Ajoute tes photos et ta position pour être mieux vu."], ["Boutique validée", "Bonjour {nom}, ta boutique est validée et visible sur NOVA-TOGO. Merci !"], ["Photo manquante", "Bonjour {nom}, ajoute une photo de ta boutique (Profil > Paramètres) pour attirer plus de clients."], ["Position manquante", "Bonjour {nom}, enregistre la position de ta boutique (Paramètres > Ma boutique) pour que les clients voient ta distance."], ["Premium activé", "Bonjour {nom}, ton Premium est activé jusqu'au {fin}. Merci de ta confiance !"], ["Premium bientôt expiré", "Bonjour {nom}, ton Premium NOVA-TOGO se termine le {fin}. Veux-tu le renouveler ?"]];
 import { Avatar, useSettings } from "./extra.jsx";
 import { Dashboard } from "./dash.jsx";
+import { TestList } from "./lot5.jsx";
 import { download, toCsv } from "./lot2.jsx";
 import { Ic } from "./icons.jsx";
 
@@ -15,7 +17,7 @@ const D = 864e5;
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 const dd = (v) => { const t = new Date(v).getTime(); return Number.isNaN(t) ? "" : day(t); };
 const top = (shops, k) => Object.entries(shops.reduce((a, s) => ({ ...a, [s[k]]: (a[s[k]] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
-const ICON = { ctrl: "list", home: "star", shops: "store", dem: "clock", rep: "shield", pay: "crown", users: "user", spo: "bell", jr: "list", trad: "sparkle", cfg: "gear" };
+const ICON = { ver: "check", tests: "list", ctrl: "list", home: "star", shops: "store", dem: "clock", rep: "shield", pay: "crown", users: "user", spo: "bell", jr: "list", trad: "sparkle", cfg: "gear" };
 const digits = (n) => String(n || "").replace(/\D/g, "");
 
 export function Admin({ user }) {
@@ -24,7 +26,7 @@ export function Admin({ user }) {
   const [mods, setMods] = useState([]); const [modTxt, setModTxt] = useState("");
   const [shops, setShops] = useState([]); const [users, setUsers] = useState([]); const [dem, setDem] = useState([]); const [rep, setRep] = useState([]);
   const [orders, setOrders] = useState([]); const [stats, setStats] = useState([]);
-  const [pay, setPay] = useState([]); const [spo, setSpo] = useState([]); const [jr, setJr] = useState([]); const [errs, setErrs] = useState([]);
+  const [ver, setVer] = useState([]); const [pay, setPay] = useState([]); const [spo, setSpo] = useState([]); const [jr, setJr] = useState([]); const [errs, setErrs] = useState([]);
   const [tab, setTab] = useState("ctrl"); const [q, setQ] = useState(""); const [err, setErr] = useState(""); const [res, setRes] = useState([]); const [sel, setSel] = useState([]);
   const [an, setAn] = useState({ texte: "", fin: "" }); const [mt, setMt] = useState({ domaine: Object.keys(DOMAINES)[0], nom: "" });
   const [ban, setBan] = useState({ titre: "", texte: "", lien: "", ville: "", fin: "" });
@@ -33,7 +35,7 @@ export function Admin({ user }) {
   const ok = full || mods.includes(email);
 
   const rd = (name, set) => getDocs(collection(db, name)).then((s) => { set(s.docs.map((d) => ({ id: d.id, ...d.data() }))); if (name === "users") setErr(""); }).catch((e) => { if (name === "users") setErr(e.code || "erreur"); });
-  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("orders", setOrders); rd("stats", setStats); } };
+  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("verifications", setVer); rd("orders", setOrders); rd("stats", setStats); } };
   useEffect(() => { getDoc(doc(db, "settings", "roles")).then((d) => { const l = d.exists() ? d.data().mods || [] : []; setMods(l.map((x) => String(x).toLowerCase())); setModTxt(l.join(", ")); }).catch(() => {}); }, []);
   useEffect(() => { if (ok) load(); }, [user?.uid, ok]);
   useEffect(() => setCfg(cfg0), [JSON.stringify(cfg0)]);
@@ -41,13 +43,18 @@ export function Admin({ user }) {
 
   const log = (texte) => addDoc(collection(db, "journal"), { texte, par: email, date: serverTimestamp() }).catch(() => {});
   const act = async (s, data, texte) => { try { await updateDoc(doc(db, "shops", s.id), data); log(texte + " : " + s.nom); load(); } catch (e) { alert("Action refusée (" + (e.code || "erreur") + ")."); } };
+  const modeles = (cfg0.modeles || "").split("\n").map((x) => x.split("|")).filter((a) => a.length >= 2).map((a) => [a[0].trim(), a.slice(1).join("|").trim()]);
+  const MOD = modeles.length ? modeles : MODELES;
+  const plusPrice = Number(cfg0.plus) || 2500;
   const price = Number(cfg0.premium) || 1000, annuel = Number(cfg0.annuel) || price * 10;
   const activer = async (s, renew) => {
-    const m = Number(prompt("Durée en mois (1 ou 12) :", "1")); if (!m) return;
+    const lvl = renew ? (s.plus ? "plus" : "premium") : (prompt("Offre : 1 = Premium, 2 = Premium Plus", "1") === "2" ? "plus" : "premium");
+    const mo = Number(prompt("Durée en mois (1 ou 12) :", "1")); if (!mo) return;
     const moyen = prompt("Moyen de paiement (Flooz, Yas, Espèces) :", "Flooz"); if (moyen === null) return;
-    const fin = (renew ? Math.max(Date.now(), s.premium_fin || 0) : Date.now()) + (m >= 12 ? 365 : 30 * m) * D;
-    await addDoc(collection(db, "paiements"), { shopId: s.id, nom: s.nom, ownerId: s.ownerId, whatsapp: s.whatsapp, montant: m >= 12 ? annuel : price * m, mois: m, moyen, fin, date: serverTimestamp() });
-    await act(s, { premium: true, premium_fin: fin }, (renew ? "Premium renouvelé (" : "Premium activé (") + m + " mois)");
+    const fin = (renew ? Math.max(Date.now(), s.premium_fin || 0) : Date.now()) + (mo >= 12 ? 365 : 30 * mo) * D;
+    const base = lvl === "plus" ? plusPrice : price;
+    await addDoc(collection(db, "paiements"), { shopId: s.id, nom: s.nom, ownerId: s.ownerId, whatsapp: s.whatsapp, montant: mo >= 12 ? (lvl === "plus" ? plusPrice * 10 : annuel) : base * mo, mois: mo, moyen, offre: lvl, fin, date: serverTimestamp() });
+    await act(s, { premium: true, premium_fin: fin, plus: lvl === "plus" }, (renew ? "Premium renouvelé (" : "Premium activé (") + lvl + ", " + mo + " mois)");
   };
   const traiter = async (d, accept) => {
     try {
@@ -74,6 +81,7 @@ export function Admin({ user }) {
 
   const wait = shops.filter((s) => s.statut === "en_attente");
   const prem = shops.filter(isPrem).length;
+  const revEst = shops.filter(isPrem).reduce((a, s) => a + (s.plus ? plusPrice : price), 0);
   const soon = shops.filter((s) => isPrem(s) && s.premium_fin && s.premium_fin - Date.now() < 3 * D);
   const owners = new Set(shops.map((s) => s.ownerId));
   const total = Math.max(users.length, owners.size), withShop = owners.size;
@@ -82,7 +90,7 @@ export function Admin({ user }) {
   const cnt = (arr, f) => days.map((x) => arr.filter((a) => f(a) === x).length);
   const sh7 = cnt(shops, (s) => (s.date_creation?.seconds ? day(s.date_creation.seconds * 1000) : "")), us7 = cnt(users, (u) => dd(u.creation));
   const openDem = dem.filter((d) => d.statut === "ouverte"), openRep = rep.filter((r) => r.statut === "ouvert");
-  const tabs = full ? [["ctrl", "Tableau de contrôle"], ["home", "Résumé"], ["shops", "Boutiques"], ["dem", "Demandes (" + openDem.length + ")"], ["rep", "Signalements (" + openRep.length + ")"], ["pay", "Paiements"], ["users", "Utilisateurs"], ["spo", "Bannières"], ["jr", "Journal"], ["trad", "Traductions"], ["cfg", "Réglages"]] : [["shops", "Boutiques"], ["rep", "Signalements (" + openRep.length + ")"]];
+  const tabs = full ? [["ctrl", "Tableau de contrôle"], ["home", "Résumé"], ["shops", "Boutiques"], ["dem", "Demandes (" + openDem.length + ")"], ["rep", "Signalements (" + openRep.length + ")"], ["pay", "Paiements"], ["users", "Utilisateurs"], ["spo", "Bannières"], ["jr", "Journal"], ["ver", "Vérifications (" + ver.filter((v) => v.statut === "en_attente").length + ")"], ["trad", "Traductions"], ["tests", "Tests"], ["cfg", "Réglages"]] : [["shops", "Boutiques"], ["rep", "Signalements (" + openRep.length + ")"]];
   const cur = full ? tab : (tab === "rep" ? "rep" : "shops");
 
   const Row = ({ s, batch }) => (
@@ -93,15 +101,16 @@ export function Admin({ user }) {
       </div>
       <div className="row" style={{ margin: "10px 0" }}>
         <span className={"chip" + (s.statut === "valide" ? " okc" : "")}>{s.statut === "valide" ? <><Ic n="check" /> Valide</> : <><Ic n="clock" /> En attente</>}</span>
-        {isPrem(s) && <span className="chip gold"><Ic n="crown" /> Premium{s.premium_fin ? " jusqu'au " + new Date(s.premium_fin).toLocaleDateString("fr-FR") : ""}</span>}
+        {isPrem(s) && <span className="chip gold"><Ic n="crown" /> {s.plus ? "Premium Plus" : "Premium"}{s.premium_fin ? " jusqu'au " + new Date(s.premium_fin).toLocaleDateString("fr-FR") : ""}</span>}
         {s.premium && !isPrem(s) && <span className="chip">Premium expiré</span>}
         <span className="chip"><Ic n="phone" /> {s.whatsapp}</span>
       </div>
       <div className="row">
         {s.statut !== "valide" && <button className="btn sm" onClick={() => act(s, { statut: "valide" }, "Boutique validée")}>Valider</button>}
+        <select className="tpl" defaultValue="" onChange={(e) => { const t = MOD.find((x) => x[0] === e.target.value); if (t) window.open("https://wa.me/" + digits(s.whatsapp) + "?text=" + encodeURIComponent(t[1].replace("{nom}", s.nom).replace("{fin}", s.premium_fin ? new Date(s.premium_fin).toLocaleDateString("fr-FR") : ""))); e.target.value = ""; }}><option value="">Message WhatsApp…</option>{MOD.map((x) => <option key={x[0]}>{x[0]}</option>)}</select>
         <button className="btn sm line" onClick={() => act(s, { verifie: !s.verifie }, s.verifie ? "Badge Vérifié retiré" : "Badge Vérifié donné")}>{s.verifie ? "Retirer Vérifié" : "Marquer Vérifié"}</button>
         {full && (isPrem(s)
-          ? <><button className="btn sm gold" onClick={() => activer(s, true)}>Renouveler</button><button className="btn sm line" onClick={() => act(s, { premium: false, premium_fin: null }, "Premium retiré")}>Retirer Premium</button></>
+          ? <><button className="btn sm gold" onClick={() => activer(s, true)}>Renouveler</button><button className="btn sm line" onClick={() => act(s, { premium: false, premium_fin: null, plus: false }, "Premium retiré")}>Retirer Premium</button></>
           : <button className="btn sm gold" onClick={() => activer(s, false)}><Ic n="plus" /> Mettre Premium</button>)}
         {full && <button className="btn sm line" onClick={async () => { if (confirm("Supprimer cette boutique ?")) { await deleteDoc(doc(db, "shops", s.id)); log("Boutique supprimée : " + s.nom); load(); } }}><Ic n="trash" /> Supprimer</button>}
       </div>
@@ -113,6 +122,13 @@ export function Admin({ user }) {
       <div className="center"><div className="sub">{full ? "Admin" : "Modérateur"} · NOVA-TOGO</div><h1 className="hello">Tableau de bord</h1></div>
       {err && <div className="card err">Impossible de lire la liste des comptes ({err}). Cause probable : les règles Firestore ne sont pas à jour. Ouvre Réglages puis « Tester la base de données ».</div>}
       <div className="admin-wrap"><div className="chips admin-tabs">{tabs.map(([k, l]) => <button key={k} className={"chip" + (cur === k ? " on" : "")} onClick={() => setTab(k)}><Ic n={ICON[k] || "list"} /> {l}</button>)}<Link className="chip side-bottom" to="/"><Ic n="home" /> Retour à l'app</Link><button className="chip" onClick={() => signOut(auth)}><Ic n="back" /> Déconnexion</button></div><div className="admin-main">
+      {cur === "tests" && <TestList />}
+      {cur === "ver" && <><h2>Demandes de badge Vérifié</h2><div className="meta" style={{ marginBottom: 10 }}>La vérification est facultative : c'est toi qui décides d'accepter ou de refuser. Supprime la photo dès que tu as décidé.</div>
+        {ver.length === 0 && <div className="muted">Aucune demande.</div>}
+        {ver.map((v) => <div className="card" key={v.id}><div className="row between"><b>{v.shopNom}</b><span className={"chip" + (v.statut === "acceptee" ? " okc" : "")}>{v.statut}</span></div>
+          {v.piece && <img src={v.piece} alt="Pièce d'identité" style={{ width: "100%", maxWidth: 420, borderRadius: 12, margin: "10px 0" }} />}
+          <div className="row">{v.statut === "en_attente" && <><button className="btn sm" onClick={async () => { await updateDoc(doc(db, "shops", v.id), { verifie: true }); await updateDoc(doc(db, "verifications", v.id), { statut: "acceptee" }); log("Badge Vérifié accordé : " + v.shopNom); load(); }}>Accepter</button><button className="btn sm line" onClick={async () => { await updateDoc(doc(db, "verifications", v.id), { statut: "refusee" }); log("Vérification refusée : " + v.shopNom); load(); }}>Refuser</button></>}
+            <button className="btn sm red" onClick={async () => { await deleteDoc(doc(db, "verifications", v.id)); log("Pièce supprimée : " + v.shopNom); load(); }}><Ic n="trash" /> Supprimer la photo</button></div></div>)}</>}
       {cur === "trad" && <TradEditor />}
       {cur === "ctrl" && <Dashboard shops={shops} users={users} orders={orders} pay={pay} stats={stats} rep={rep} dem={dem} errs={errs} user={user} onTab={setTab} onSearch={(v) => { setQ(v); setTab("shops"); }} />}
 
@@ -121,7 +137,7 @@ export function Admin({ user }) {
           {[["store", shops.length, "Boutiques", "shops"], ["clock", wait.length, "En attente", "shops"], ["crown", prem, "Premium", "shops"], ["user", total, "Comptes créés", "users"], ["star", openDem.length, "Demandes", "dem"], ["shield", openRep.length, "Signalements", "rep"]].map(([ic, n, lb, to]) => (
             <button key={lb} className="glass tile" onClick={() => setTab(to)}><div style={{ fontSize: 28 }}><Ic n={ic} /></div><b>{n}</b>{lb}</button>))}
         </div>
-        <div className="banner"><div className="crown"><Ic n="crown" /></div><div><span className="chip on">Revenu Premium estimé</span><div className="big">{fmt(prem * price)} / mois</div><div className="meta">{prem} boutique(s) × {fmt(price)}</div></div></div>
+        <div className="banner"><div className="crown"><Ic n="crown" /></div><div><span className="chip on">Revenu Premium estimé</span><div className="big">{fmt(revEst)} / mois</div><div className="meta">{prem} boutique(s) Premium</div></div></div>
         {soon.length > 0 && <><h2>Premium bientôt expiré</h2>{soon.map((s) => <div className="card row between" key={s.id}><div><b>{s.nom}</b><div className="meta">Fin : {new Date(s.premium_fin).toLocaleDateString("fr-FR")}</div></div>
           <a className="btn sm wa" target="_blank" rel="noreferrer" href={"https://wa.me/" + digits(s.whatsapp) + "?text=" + encodeURIComponent("Bonjour, ton Premium NOVA-TOGO pour « " + s.nom + " » se termine le " + new Date(s.premium_fin).toLocaleDateString("fr-FR") + ". Veux-tu le renouveler ?")}>Relancer</a></div>)}</>}
         {wait.length > 0 && <><div className="row between"><h2>À valider ({wait.length})</h2>{sel.length > 0 && <button className="btn sm" onClick={async () => { for (const id of sel) { const s = shops.find((x) => x.id === id); if (s) await updateDoc(doc(db, "shops", id), { statut: "valide" }); } log(sel.length + " boutique(s) validée(s) en lot"); setSel([]); load(); }}>Valider la sélection ({sel.length})</button>}</div>{wait.map((s) => <Row key={s.id} s={s} batch />)}</>}
@@ -178,7 +194,11 @@ export function Admin({ user }) {
           <div className="meta">Codes promo (un par ligne : CODE=jours offerts)</div><textarea rows={3} value={cfg.codes} onChange={(e) => setCfg({ ...cfg, codes: e.target.value })} />
           <div className="meta">Tarifs de taxi indicatifs (une ligne : Ville|Départ|Arrivée|Prix)</div><textarea rows={3} value={cfg.tarifs} onChange={(e) => setCfg({ ...cfg, tarifs: e.target.value })} />
           <div className="meta">Numéros interdits à l'inscription (séparés par des virgules)</div><input value={cfg.blacklist} onChange={(e) => setCfg({ ...cfg, blacklist: e.target.value })} />
-          <button className="btn big" onClick={async () => { await setDoc(doc(db, "settings", "app"), { premium: Number(cfg.premium) || 1000, annuel: Number(cfg.annuel) || 10000, whatsapp: cfg.whatsapp, email: cfg.email, flooz: cfg.flooz, codes: cfg.codes || "", tarifs: cfg.tarifs || "", blacklist: cfg.blacklist || "" }); log("Réglages enregistrés"); alert("Réglages enregistrés."); }}>Enregistrer</button></div>
+          <div className="meta">Prix du Premium Plus par mois (F)</div><input type="number" value={cfg.plus} onChange={(e) => setCfg({ ...cfg, plus: e.target.value })} />
+          <div className="meta">Lien de paiement en ligne (page de paiement de ton partenaire, facultatif)</div><input placeholder="https://…" value={cfg.lienPaiement} onChange={(e) => setCfg({ ...cfg, lienPaiement: e.target.value })} />
+          <div className="meta">Messages WhatsApp prêts à envoyer (une ligne : Titre|Texte avec {"{nom}"} et {"{fin}"})</div><textarea rows={4} value={cfg.modeles} onChange={(e) => setCfg({ ...cfg, modeles: e.target.value })} />
+          <label className="meta"><input type="checkbox" style={{ width: "auto", marginRight: 8 }} checked={!!cfg.verifObligatoire} onChange={(e) => setCfg({ ...cfg, verifObligatoire: e.target.checked })} />Exiger la pièce d'identité à l'inscription (désactivé : la vérification reste facultative)</label>
+          <button className="btn big" onClick={async () => { await setDoc(doc(db, "settings", "app"), { premium: Number(cfg.premium) || 1000, annuel: Number(cfg.annuel) || 10000, whatsapp: cfg.whatsapp, email: cfg.email, flooz: cfg.flooz, codes: cfg.codes || "", tarifs: cfg.tarifs || "", blacklist: cfg.blacklist || "", plus: Number(cfg.plus) || 2500, lienPaiement: cfg.lienPaiement || "", modeles: cfg.modeles || "", verifObligatoire: !!cfg.verifObligatoire }); log("Réglages enregistrés"); alert("Réglages enregistrés."); }}>Enregistrer</button></div>
         <div className="card"><b>Annonce affichée à tous</b><input placeholder="Texte de l'annonce" value={an.texte} onChange={(e) => setAn({ ...an, texte: e.target.value })} /><input type="date" value={an.fin} onChange={(e) => setAn({ ...an, fin: e.target.value })} />
           <div className="row"><button className="btn" onClick={async () => { await setDoc(doc(db, "settings", "annonce"), { texte: an.texte, fin: an.fin ? new Date(an.fin + "T23:59:59").getTime() : null }); alert("Annonce publiée."); }}>Publier</button><button className="btn line" onClick={async () => { await setDoc(doc(db, "settings", "annonce"), { texte: "", fin: null }); setAn({ texte: "", fin: "" }); alert("Annonce retirée."); }}>Retirer</button></div></div>
         <div className="card"><b>Modérateurs</b><div className="meta" style={{ margin: "6px 0" }}>Emails séparés par des virgules. Ils peuvent valider les boutiques, donner le badge Vérifié et traiter les signalements.</div><input value={modTxt} onChange={(e) => setModTxt(e.target.value)} />

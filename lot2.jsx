@@ -165,11 +165,17 @@ export function ShareBox({ shop }) {
   </>);
 }
 
-export function ReviewTools({ shopId, r, user, onDone, mod }) {
+export function ReviewTools({ shopId, r, user, onDone, mod, mine }) {
+  const answer = async () => { const t = prompt("Ta réponse à cet avis :", r.reponse || ""); if (t === null) return; try { await updateDoc(doc(db, "shops", shopId, "reviews", r.id), { reponse: t.slice(0, 400), reponseDate: Date.now() }); onDone(); } catch { alert("Réponse impossible pour le moment."); } };
   return (
-    <div className="row" style={{ marginTop: 6 }}>
-      <ReportBtn user={user} type="avis" shopId={shopId} cible={r.id} />
-      {mod && <button className="btn sm red" onClick={async () => { if (confirm("Supprimer cet avis ?")) { await deleteDoc(doc(db, "shops", shopId, "reviews", r.id)); onDone(); } }}><Ic n="trash" /> Supprimer</button>}
+    <div>
+      {r.photo && <img src={r.photo} alt="" style={{ width: "100%", maxWidth: 320, borderRadius: 14, margin: "8px 0" }} />}
+      {r.reponse && <div className="reponse"><b>Réponse du commerçant</b><div>{r.reponse}</div></div>}
+      <div className="row" style={{ marginTop: 6 }}>
+        {mine && <button className="btn sm line" onClick={answer}>{r.reponse ? "Modifier ma réponse" : "Répondre"}</button>}
+        <ReportBtn user={user} type="avis" shopId={shopId} cible={r.id} />
+        {mod && <button className="btn sm red" onClick={async () => { if (confirm("Supprimer cet avis ?")) { await deleteDoc(doc(db, "shops", shopId, "reviews", r.id)); onDone(); } }}><Ic n="trash" /> Supprimer</button>}
+      </div>
     </div>
   );
 }
@@ -329,15 +335,16 @@ export function ChatPro({ user }) {
 
 // ---------- Paramètres : boutique, économie de données, légal ----------
 export function MaBoutique({ user }) {
-  const [shops, setShops] = useState([]); const [sel, setSel] = useState(""); const [h, setH] = useState(null); const [video, setVideo] = useState("");
-  useEffect(() => { getDocs(query(collection(db, "shops"), where("ownerId", "==", user.uid))).then((s) => { const l = s.docs.map((d) => ({ id: d.id, ...d.data() })); setShops(l); if (l[0]) { setSel(l[0].id); setH(l[0].h || null); setVideo(l[0].video || ""); } }).catch(() => {}); }, [user.uid]);
+  const [shops, setShops] = useState([]); const [sel, setSel] = useState(""); const [h, setH] = useState(null); const [video, setVideo] = useState(""); const [desc, setDesc] = useState("");
+  useEffect(() => { getDocs(query(collection(db, "shops"), where("ownerId", "==", user.uid))).then((s) => { const l = s.docs.map((d) => ({ id: d.id, ...d.data() })); setShops(l); if (l[0]) { setSel(l[0].id); setH(l[0].h || null); setVideo(l[0].video || ""); setDesc(l[0].description || ""); } }).catch(() => {}); }, [user.uid]);
   if (!shops.length) return null;
   const sh = shops.find((s) => s.id === sel) || shops[0];
-  const pick = (id) => { const s = shops.find((x) => x.id === id); setSel(id); setH(s.h || null); setVideo(s.video || ""); };
-  const save = async () => { try { await updateDoc(doc(db, "shops", sh.id), { h: h || null, horaires: h ? h.o + " - " + h.f : sh.horaires || "", video }); alert("Boutique mise à jour."); } catch (e) { alert("Impossible (" + (e.code || "erreur") + ")."); } };
+  const pick = (id) => { const s = shops.find((x) => x.id === id); setSel(id); setH(s.h || null); setVideo(s.video || ""); setDesc(s.description || ""); };
+  const save = async () => { try { await updateDoc(doc(db, "shops", sh.id), { h: h || null, horaires: h ? h.o + " - " + h.f : sh.horaires || "", video, description: desc }); alert("Boutique mise à jour."); } catch (e) { alert("Impossible (" + (e.code || "erreur") + ")."); } };
   return (
     <div className="wrap"><div className="card"><b>Ma boutique</b>
       {shops.length > 1 && <select value={sel} onChange={(e) => pick(e.target.value)}>{shops.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</select>}
+      <textarea rows={3} placeholder="Description de ta boutique (au moins 20 caractères)" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <Horaires h={h} set={setH} />
       <input placeholder="Lien vidéo (YouTube, TikTok…)" value={video} onChange={(e) => setVideo(e.target.value)} />
       <div className="row"><button className="btn" onClick={save}>Enregistrer</button>
@@ -377,7 +384,7 @@ export function Parametres({ user }) {
 // ---------- Pages légales (textes types à faire relire par un juriste) ----------
 const LEGAL = {
   conditions: ["Conditions d'utilisation", ["NOVA-TOGO met en relation des clients et des prestataires (commerçants, chauffeurs, livreurs, artisans). NOVA-TOGO n'est pas partie aux ventes ni aux services : le prix, la qualité et la livraison relèvent du prestataire.", "Tu dois fournir des informations exactes à l'inscription et protéger ton mot de passe. Un compte peut être suspendu en cas d'abus, de fraude, de faux avis ou de contenu illégal.", "Le paiement se fait directement entre le client et le prestataire (espèces, Flooz, Yas). Le Premium est un abonnement mensuel payé à NOVA-TOGO, sans remboursement de la période en cours sauf erreur de notre part.", "Les avis doivent être honnêtes. Les insultes, les propos discriminatoires et les fausses informations sont interdits.", "Ces conditions peuvent évoluer. Les changements importants sont annoncés dans l'application."]],
-  confidentialite: ["Politique de confidentialité", ["Nous enregistrons : ton nom, ton email, ton téléphone si tu le donnes, ta ville, tes favoris, tes commandes, tes messages et les photos que tu publies.", "Ta position GPS sert uniquement à afficher les distances et à trier les prestataires. Elle n'est pas enregistrée dans nos bases, sauf la position d'une boutique que son propriétaire enregistre volontairement.", "Les numéros WhatsApp des prestataires sont affichés pour que les clients puissent les contacter, avec leur accord à l'inscription.", "Nous ne vendons pas tes données. Elles sont stockées chez Google Firebase.", "Tu peux modifier ton profil, télécharger tes données et supprimer ton compte dans Paramètres. Pour toute question, écris à l'administrateur depuis l'application."]],
+  confidentialite: ["Politique de confidentialité", ["Nous enregistrons : ton nom, ton email, ton téléphone si tu le donnes, ta ville, tes favoris, tes commandes, tes messages et les photos que tu publies.", "Ta position GPS sert uniquement à afficher les distances et à trier les prestataires. Elle n'est pas enregistrée dans nos bases, sauf la position d'une boutique que son propriétaire enregistre volontairement.", "Les numéros WhatsApp des prestataires sont affichés pour que les clients puissent les contacter, avec leur accord à l'inscription.", "Nous ne vendons pas tes données. Elles sont stockées chez Google Firebase.", "Tu peux modifier ton profil, télécharger tes données et supprimer ton compte dans Paramètres. Pour toute question, écris à l'administrateur depuis l'application.", "Si tu demandes le badge Vérifié, la photo de ta pièce d'identité n'est vue que par l'administrateur, qui peut la supprimer après la vérification. Cette demande est facultative."]],
   charte: ["Charte du commerçant", ["Je donne des informations exactes sur mon activité, mes prix et mes horaires.", "Je respecte les prix affichés et je livre ce que j'ai promis dans les délais annoncés.", "Je réponds poliment aux clients et je règle les litiges de bonne foi.", "Je ne publie pas de contenu choquant, trompeur ou illégal.", "Je comprends que ma boutique peut être masquée ou supprimée en cas de plaintes répétées ou d'abus."]],
 };
 export function Legal({ kind }) {

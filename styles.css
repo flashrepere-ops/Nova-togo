@@ -347,3 +347,14 @@ nav.bar a{color:rgba(255,255,255,.72)}nav.bar a.on{color:#FFB38A}
   .app.admin-mode .kpi b{font-size:22px;white-space:nowrap}
   .app.admin-mode .donut::after{background:#11111C}
 }
+
+/* ===== Guide, liste de contrôle, affiche, tests ===== */
+.check{margin-top:10px;padding:12px;border-radius:18px;background:rgba(255,255,255,.08)}
+.check-row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+.reponse{margin-top:8px;padding:8px 12px;border-left:3px solid #FF8A50;background:rgba(255,255,255,.08);border-radius:10px;font-size:14px}
+.test-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}.test-row input{width:auto;margin:0}
+select.tpl{width:auto;margin:0;padding:8px 10px;font-size:13px;border-radius:999px}
+.poster{max-width:520px;margin:0 auto;padding:34px 24px;text-align:center;color:#fff;border-radius:28px;background:linear-gradient(135deg,#4C1D95,#FF6B35)}
+.poster-brand{display:block;font-size:26px;letter-spacing:.08em}.poster h1{font-size:34px;margin:18px 0 4px}.poster-sub{font-size:17px;opacity:.9}
+.poster img{display:block;margin:20px auto;width:min(300px,70vw);padding:10px;background:#fff;border-radius:12px}.poster p{font-size:19px;font-weight:700}.poster-tel{font-size:20px}
+@media print{body.print-poster .app>*{display:none!important}body.print-poster .app>.poster-wrap{display:block!important}body.print-poster .noprint{display:none!important}body.print-poster .poster{max-width:none;border-radius:0}}
