@@ -26,7 +26,7 @@ export function Admin({ user }) {
   const [mods, setMods] = useState([]); const [modTxt, setModTxt] = useState("");
   const [shops, setShops] = useState([]); const [users, setUsers] = useState([]); const [dem, setDem] = useState([]); const [rep, setRep] = useState([]);
   const [orders, setOrders] = useState([]); const [stats, setStats] = useState([]);
-  const [ver, setVer] = useState([]); const [pay, setPay] = useState([]); const [spo, setSpo] = useState([]); const [jr, setJr] = useState([]); const [errs, setErrs] = useState([]);
+  const [eco, setEco] = useState([]); const [ver, setVer] = useState([]); const [pay, setPay] = useState([]); const [spo, setSpo] = useState([]); const [jr, setJr] = useState([]); const [errs, setErrs] = useState([]);
   const [tab, setTab] = useState("ctrl"); const [q, setQ] = useState(""); const [err, setErr] = useState(""); const [res, setRes] = useState([]); const [sel, setSel] = useState([]);
   const [an, setAn] = useState({ texte: "", fin: "" }); const [mt, setMt] = useState({ domaine: Object.keys(DOMAINES)[0], nom: "" });
   const [ban, setBan] = useState({ titre: "", texte: "", lien: "", ville: "", fin: "" });
@@ -35,7 +35,7 @@ export function Admin({ user }) {
   const ok = full || mods.includes(email);
 
   const rd = (name, set) => getDocs(collection(db, name)).then((s) => { set(s.docs.map((d) => ({ id: d.id, ...d.data() }))); if (name === "users") setErr(""); }).catch((e) => { if (name === "users") setErr(e.code || "erreur"); });
-  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("verifications", setVer); rd("orders", setOrders); rd("stats", setStats); } };
+  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("verifications", setVer); rd("ecosysteme", setEco); rd("orders", setOrders); rd("stats", setStats); } };
   useEffect(() => { getDoc(doc(db, "settings", "roles")).then((d) => { const l = d.exists() ? d.data().mods || [] : []; setMods(l.map((x) => String(x).toLowerCase())); setModTxt(l.join(", ")); }).catch(() => {}); }, []);
   useEffect(() => { if (ok) load(); }, [user?.uid, ok]);
   useEffect(() => setCfg(cfg0), [JSON.stringify(cfg0)]);
@@ -84,6 +84,7 @@ export function Admin({ user }) {
   const revEst = shops.filter(isPrem).reduce((a, s) => a + (s.plus ? plusPrice : price), 0);
   const soon = shops.filter((s) => isPrem(s) && s.premium_fin && s.premium_fin - Date.now() < 3 * D);
   const owners = new Set(shops.map((s) => s.ownerId));
+  const ecoIds = new Set(eco.filter((e) => e.linkMessenger).map((e) => e.id));
   const total = Math.max(users.length, owners.size), withShop = owners.size;
   const list = shops.filter((s) => !q || ((s.nom || "") + (s.categorie || "") + (s.ville || "") + (s.whatsapp || "")).toLowerCase().includes(q.toLowerCase()));
   const days = [...Array(7)].map((_, i) => day(Date.now() - (6 - i) * D));
@@ -168,10 +169,11 @@ export function Admin({ user }) {
 
       {cur === "users" && <>
         <div className="tiles"><div className="glass tile"><b>{total}</b>Comptes créés</div><div className="glass tile"><b>{withShop}</b>Avec boutique</div><div className="glass tile"><b>{Math.max(total - withShop, 0)}</b>Comptes simples</div></div>
+        <div className="card">Comptes liés à Link-Messenger : <b>{ecoIds.size}</b></div>
         <div className="row between" style={{ margin: "8px 0" }}><div className="meta">Un compte est compté dès sa première connexion. Le total complet est dans Firebase › Authentication.</div><button className="btn sm line" onClick={() => download("comptes.csv", toCsv([["Nom", "Email", "Création", "Boutique", "Bloqué"], ...users.map((u) => [u.nom, u.email, u.creation, owners.has(u.id) ? "oui" : "non", u.bloque ? "oui" : "non"])]))}>Exporter CSV</button></div>
         {[...users].sort((a, b) => String(b.creation).localeCompare(String(a.creation))).map((u) => (
           <div className="card row between" key={u.id}><div><b>{u.nom || (u.email || "").split("@")[0] || "Sans nom"}</b><div className="meta">{u.email}</div></div>
-            <div className="row"><span className={"chip" + (owners.has(u.id) ? " gold" : "")}>{owners.has(u.id) ? "Boutique" : "Simple"}</span>
+            <div className="row"><span className={"chip" + (owners.has(u.id) ? " gold" : "")}>{owners.has(u.id) ? "Boutique" : "Simple"}</span>{ecoIds.has(u.id) && <span className="chip okc">Link</span>}
               <button className={"btn sm " + (u.bloque ? "" : "line")} onClick={async () => { await updateDoc(doc(db, "users", u.id), { bloque: !u.bloque }); log((u.bloque ? "Compte débloqué : " : "Compte bloqué : ") + (u.email || u.id)); load(); }}>{u.bloque ? "Débloquer" : "Bloquer"}</button></div></div>))}
       </>}
 

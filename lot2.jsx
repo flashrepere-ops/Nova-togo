@@ -9,6 +9,7 @@ import { fmt, dist, isPrem, STATUTS, JOURS } from "./data";
 import { priceNow, useWatch, gps, km, compress, ReportBtn, Settings } from "./extra.jsx";
 import { Ic } from "./icons.jsx";
 import { Reservations } from "./lot4.jsx";
+import { LiaisonCard } from "./liaison.jsx";
 
 // ---------- Outils ----------
 export const download = (name, text, type = "text/csv") => {
@@ -378,13 +379,13 @@ export function Preferences({ user }) {
 }
 
 export function Parametres({ user }) {
-  return <><Settings user={user} />{user && <MaBoutique user={user} />}<Preferences user={user} /></>;
+  return <><Settings user={user} />{user && <MaBoutique user={user} />}<LiaisonCard user={user} /><Preferences user={user} /></>;
 }
 
 // ---------- Pages légales (textes types à faire relire par un juriste) ----------
 const LEGAL = {
   conditions: ["Conditions d'utilisation", ["NOVA-TOGO met en relation des clients et des prestataires (commerçants, chauffeurs, livreurs, artisans). NOVA-TOGO n'est pas partie aux ventes ni aux services : le prix, la qualité et la livraison relèvent du prestataire.", "Tu dois fournir des informations exactes à l'inscription et protéger ton mot de passe. Un compte peut être suspendu en cas d'abus, de fraude, de faux avis ou de contenu illégal.", "Le paiement se fait directement entre le client et le prestataire (espèces, Flooz, Yas). Le Premium est un abonnement mensuel payé à NOVA-TOGO, sans remboursement de la période en cours sauf erreur de notre part.", "Les avis doivent être honnêtes. Les insultes, les propos discriminatoires et les fausses informations sont interdits.", "Ces conditions peuvent évoluer. Les changements importants sont annoncés dans l'application."]],
-  confidentialite: ["Politique de confidentialité", ["Nous enregistrons : ton nom, ton email, ton téléphone si tu le donnes, ta ville, tes favoris, tes commandes, tes messages et les photos que tu publies.", "Ta position GPS sert uniquement à afficher les distances et à trier les prestataires. Elle n'est pas enregistrée dans nos bases, sauf la position d'une boutique que son propriétaire enregistre volontairement.", "Les numéros WhatsApp des prestataires sont affichés pour que les clients puissent les contacter, avec leur accord à l'inscription.", "Nous ne vendons pas tes données. Elles sont stockées chez Google Firebase.", "Tu peux modifier ton profil, télécharger tes données et supprimer ton compte dans Paramètres. Pour toute question, écris à l'administrateur depuis l'application.", "Si tu demandes le badge Vérifié, la photo de ta pièce d'identité n'est vue que par l'administrateur, qui peut la supprimer après la vérification. Cette demande est facultative."]],
+  confidentialite: ["Politique de confidentialité", ["Nous enregistrons : ton nom, ton email, ton téléphone si tu le donnes, ta ville, tes favoris, tes commandes, tes messages et les photos que tu publies.", "Ta position GPS sert uniquement à afficher les distances et à trier les prestataires. Elle n'est pas enregistrée dans nos bases, sauf la position d'une boutique que son propriétaire enregistre volontairement.", "Les numéros WhatsApp des prestataires sont affichés pour que les clients puissent les contacter, avec leur accord à l'inscription.", "Nous ne vendons pas tes données. Elles sont stockées chez Google Firebase.", "Tu peux modifier ton profil, télécharger tes données et supprimer ton compte dans Paramètres. Pour toute question, écris à l'administrateur depuis l'application.", "Si tu demandes le badge Vérifié, la photo de ta pièce d'identité n'est vue que par l'administrateur, qui peut la supprimer après la vérification. Cette demande est facultative.", "Si tu utilises aussi Link-Messenger avec le même email, tes comptes sont liés automatiquement pour partager ta région de résidence et permettre à Link AI de chercher dans NOVA World pour toi. Tu peux désactiver ce lien à tout moment dans Paramètres > Écosystème Link."]],
   charte: ["Charte du commerçant", ["Je donne des informations exactes sur mon activité, mes prix et mes horaires.", "Je respecte les prix affichés et je livre ce que j'ai promis dans les délais annoncés.", "Je réponds poliment aux clients et je règle les litiges de bonne foi.", "Je ne publie pas de contenu choquant, trompeur ou illégal.", "Je comprends que ma boutique peut être masquée ou supprimée en cas de plaintes répétées ou d'abus."]],
 };
 export function Legal({ kind }) {

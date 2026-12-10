@@ -113,3 +113,23 @@ export const addMetiers = (list) => (list || []).forEach(({ domaine, nom }) => {
 
 export const isPlus = (s) => isPrem(s) && !!s.plus;
 export const rank = (s) => (isPlus(s) ? 2 : isPrem(s) ? 1 : 0);
+
+// ===== Écosystème Link : pays, nom dynamique, détection du pays =====
+const EXTRA_PAYS = {
+  Nigeria: { d: " ₦", v: ["Lagos", "Abuja", "Ibadan", "Kano", "Port Harcourt", "Autre ville"] },
+  "Sénégal": { d: " F", v: ["Dakar", "Thiès", "Saint-Louis", "Touba", "Autre ville"] },
+  Mali: { d: " F", v: ["Bamako", "Sikasso", "Ségou", "Mopti", "Autre ville"] },
+};
+Object.assign(PAYS, EXTRA_PAYS);
+Object.values(EXTRA_PAYS).forEach((p) => p.v.forEach((c) => { if (!VILLES.includes(c)) VILLES.push(c); }));
+export const appName = (pays) => "NOVA " + (pays || "World");
+const CITIES = [["Lomé", "Togo", 6.14, 1.21], ["Kpalimé", "Togo", 6.9, 0.63], ["Kara", "Togo", 9.55, 1.19], ["Dapaong", "Togo", 10.86, 0.21],
+  ["Cotonou", "Bénin", 6.37, 2.43], ["Porto-Novo", "Bénin", 6.5, 2.6], ["Parakou", "Bénin", 9.34, 2.63],
+  ["Accra", "Ghana", 5.6, -0.19], ["Kumasi", "Ghana", 6.69, -1.62], ["Tamale", "Ghana", 9.4, -0.84],
+  ["Lagos", "Nigeria", 6.52, 3.38], ["Abuja", "Nigeria", 9.08, 7.4], ["Kano", "Nigeria", 12.0, 8.52], ["Ibadan", "Nigeria", 7.38, 3.95],
+  ["Abidjan", "Côte d'Ivoire", 5.35, -4.02], ["Bouaké", "Côte d'Ivoire", 7.69, -5.03], ["Yamoussoukro", "Côte d'Ivoire", 6.83, -5.28],
+  ["Dakar", "Sénégal", 14.72, -17.47], ["Thiès", "Sénégal", 14.79, -16.93], ["Saint-Louis", "Sénégal", 16.03, -16.49],
+  ["Bamako", "Mali", 12.64, -8.0], ["Sikasso", "Mali", 11.32, -5.67], ["Ouagadougou", "Burkina", 12.37, -1.52], ["Bobo-Dioulasso", "Burkina", 11.18, -4.3]];
+const hav = (a, b, c, d) => { const r = (x) => (x * Math.PI) / 180, dl = r(d - b), dp = r(c - a); const h = Math.sin(dp / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dl / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+// Pays et ville connue la plus proche d'une position GPS (calcul sur l'appareil, rien n'est envoyé).
+export const detectPays = (lat, lng) => { let best = null; CITIES.forEach(([v, p, la, lo]) => { const k = hav(lat, lng, la, lo); if (!best || k < best.km) best = { pays: p, ville: v, km: k }; }); return best && best.km < 600 ? best : null; };

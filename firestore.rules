@@ -204,6 +204,14 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
     }
 
+    // ---------- ÉCOSYSTÈME LINK (liaison NOVA World et Link-Messenger, même compte = même uid) ----------
+    match /ecosysteme/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(["email", "novaRegion", "linkRegion", "nova", "linkMessenger", "lienAutorise", "majPar", "maj", "linkVersion"]);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     // ---------- SIGNALEMENTS ----------
     match /reports/{reportId} {
       allow create: if signedIn() && notBlocked()

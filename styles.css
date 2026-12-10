@@ -358,3 +358,12 @@ select.tpl{width:auto;margin:0;padding:8px 10px;font-size:13px;border-radius:999
 .poster-brand{display:block;font-size:26px;letter-spacing:.08em}.poster h1{font-size:34px;margin:18px 0 4px}.poster-sub{font-size:17px;opacity:.9}
 .poster img{display:block;margin:20px auto;width:min(300px,70vw);padding:10px;background:#fff;border-radius:12px}.poster p{font-size:19px;font-weight:700}.poster-tel{font-size:20px}
 @media print{body.print-poster .app>*{display:none!important}body.print-poster .app>.poster-wrap{display:block!important}body.print-poster .noprint{display:none!important}body.print-poster .poster{max-width:none;border-radius:0}}
+
+/* ===== Écosystème Link ===== */
+.appname{text-align:center;letter-spacing:.22em;font-size:13px;font-weight:700;color:var(--gris2);margin-bottom:8px}
+.lia{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(14,6,44,.92)}
+.lia-card{max-width:420px;width:100%;padding:26px;text-align:center;border-radius:28px}
+.spin{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;border:5px solid rgba(255,255,255,.2);border-top-color:#FF8A50;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.travelbar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 12px;background:linear-gradient(135deg,#7C3AED,#FF6B35);color:#fff;font-size:13px;font-weight:700}
+.travelbar button{border:0;border-radius:999px;padding:5px 12px;font:inherit;font-weight:800;color:#7C3AED;background:#fff;cursor:pointer}

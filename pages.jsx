@@ -4,6 +4,7 @@ import { ART, ORB } from "./assets.js";
 import { Horaires, AddCart, ShareBox, ReviewTools, StatsCard, Bandeaux } from "./lot2.jsx";
 import { Reserver, InstallBtn } from "./lot4.jsx";
 import { Checklist } from "./lot5.jsx";
+import { useAppName } from "./liaison.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, addDoc, setDoc, deleteDoc, updateDoc, increment, limit, query, where, serverTimestamp } from "firebase/firestore";
@@ -55,6 +56,8 @@ export function Home({ user }) {
   const [quartier, setQuartier] = useState("");
   const [visible, setVisible] = useState(8);
   const [showF, setShowF] = useState(false);
+  const appN = useAppName();
+  useEffect(() => { const h = () => { setPays(localStorage.getItem("pays") || "Togo"); setVille(localStorage.getItem("ville") || "Lomé"); }; window.addEventListener("pays", h); return () => window.removeEventListener("pays", h); }, []);
   const [hist, setHist] = useState(() => { try { return JSON.parse(localStorage.getItem("hist")) || []; } catch { return []; } });
   useEffect(() => {
     const w = q.trim(); if (w.length < 3) return undefined;
@@ -87,6 +90,7 @@ export function Home({ user }) {
   const prenom = user ? user.displayName || user.email.split("@")[0] : "";
   return (
     <div className="wrap">
+      <div className="appname">{appN}</div>
       <div className="row between">
         <div><h1 className="hello">Bonjour,<br />{prenom} 👋</h1><div className="sub"><Ic n="pin" /> {pays} • {ville}</div></div>
         <Link to={user ? "/profil" : "/connexion"} className="ava-ring"><span className="c">{user?.photoURL ? <img src={user.photoURL} alt="" /> : (prenom || "?")[0].toUpperCase()}</span><i className="bolt"><Ic n="bolt" /></i>{prenom || "Se connecter"}</Link>
@@ -107,7 +111,7 @@ export function Home({ user }) {
       </div>
       {showF && <div className="card">
         <div className="row">
-          <select style={{ width: "auto", marginBottom: 0 }} value={pays} onChange={(e) => { localStorage.setItem("pays", e.target.value); setPays(e.target.value); setVille(PAYS[e.target.value].v[0]); }}>{Object.keys(PAYS).map((x) => <option key={x}>{x}</option>)}</select>
+          <select style={{ width: "auto", marginBottom: 0 }} value={pays} onChange={(e) => { localStorage.setItem("pays", e.target.value); localStorage.setItem("ville", PAYS[e.target.value].v[0]); setPays(e.target.value); setVille(PAYS[e.target.value].v[0]); window.dispatchEvent(new Event("pays")); }}>{Object.keys(PAYS).map((x) => <option key={x}>{x}</option>)}</select>
           <select style={{ width: "auto", marginBottom: 0 }} value={ville} onChange={(e) => setVille(e.target.value)}>{PAYS[pays].v.map((v) => <option key={v}>{v}</option>)}</select>
         </div>
         <div className="row" style={{ marginTop: 10 }}>
@@ -261,7 +265,7 @@ export function Login({ user }) {
   useEffect(() => { if (user) nav("/profil"); }, [user]);
 
   const go = async (e) => {
-    e.preventDefault(); setErr("");
+    e.preventDefault(); setErr(""); sessionStorage.setItem("fresh_login", "1");
     try {
       if (mode === "inscription") {
         const c = await createUserWithEmailAndPassword(auth, f.email, f.mdp);
@@ -276,7 +280,7 @@ export function Login({ user }) {
   return (
     <div className="wrap">
       <h2>{mode === "connexion" ? "Se connecter" : "Créer un compte gratuit"}</h2>
-      <button className="btn line" style={{ width: "100%", marginBottom: 12 }} onClick={() => signInWithPopup(auth, google).catch(() => setErr("Connexion Google impossible."))}>Continuer avec Google</button>
+      <button className="btn line" style={{ width: "100%", marginBottom: 12 }} onClick={() => { sessionStorage.setItem("fresh_login", "1"); signInWithPopup(auth, google).catch(() => setErr("Connexion Google impossible.")); }}>Continuer avec Google</button>
       <form className="card" onSubmit={go}>
         {mode === "inscription" && <input required placeholder="Nom complet" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} />}
         <input required type="email" placeholder="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
@@ -293,6 +297,7 @@ export function Login({ user }) {
 }
 
 export function Profile({ user }) {
+  const appN = useAppName();
   const [mes, setMes] = useState([]);
   const [cmd, setCmd] = useState({ n: 0, pts: 0 });
   useEffect(() => {
@@ -305,7 +310,7 @@ export function Profile({ user }) {
   const row = (to, ico, bg, txt) => <Link key={to} className="glass rowlink" to={to}><span className="ico" style={{ background: bg }}><Ic n={ico} /></span><b>{txt}</b><span>›</span></Link>;
   return (
     <div className="wrap">
-      <div className="row between" style={{ marginBottom: 14 }}><span style={{ width: 90 }} /><b style={{ letterSpacing: ".15em" }}>NOVA-TOGO</b>
+      <div className="row between" style={{ marginBottom: 14 }}><span style={{ width: 90 }} /><b style={{ letterSpacing: ".15em" }}>{appN}</b>
         <span className="row" style={{ flexWrap: "nowrap" }}><Link className="rb" style={{ display: "grid", placeItems: "center", textDecoration: "none" }} to="/notifications"><Ic n="bell" /></Link><Link className="rb" style={{ display: "grid", placeItems: "center", textDecoration: "none" }} to="/parametres"><Ic n="gear" /></Link></span></div>
       <div className="glass panel" style={{ position: "relative" }}>
         <div className="row" style={{ flexWrap: "nowrap" }}>{user.photoURL ? <img className="avatar" style={{ width: 84, height: 84 }} src={user.photoURL} alt="" /> : <div className="avatar" style={{ width: 84, height: 84, fontSize: 38 }}>{nom[0].toUpperCase()}</div>}<div><b style={{ fontSize: 22 }}>{nom}</b><div className="meta">{user.email}</div></div></div>

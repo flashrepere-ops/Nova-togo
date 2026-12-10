@@ -9,6 +9,7 @@ import { t, addMetiers } from "./data";
 import { Splash, usePresence, InboxPro, ChatView } from "./lot3.jsx";
 import { OfflineBar, Aide } from "./lot4.jsx";
 import { Guide, Affiche } from "./lot5.jsx";
+import { LiaisonGate, TravelWatcher, ModeVoyage, useAppName } from "./liaison.jsx";
 import { useLang } from "./i18n.jsx";
 import { Panier, Commandes, ChatPro, Parametres, VoirTout, Notifications, Legal, CartFab, useBadges } from "./lot2.jsx";
 import { Urgence, Taxi, Orders, Chat, Inbox, Settings, ThemeBtn, initTheme } from "./extra.jsx";
@@ -24,6 +25,7 @@ export default function App() {
   const bd = useBadges(user);
   usePresence(user);
   useLang();
+  useAppName();
   useEffect(() => {
     if (!navigator.getBattery) return undefined;
     let b; const f = () => { if (b && b.level < 0.2 && !b.charging && localStorage.getItem("eco") === null) document.documentElement.classList.add("eco"); };
@@ -63,6 +65,7 @@ export default function App() {
     <div className={"app" + (loc.pathname.startsWith("/admin") ? " admin-mode" : "")}>
       
       <OfflineBar />
+      <ModeVoyage />
       {prof.bloque && <div className="card err" style={{ margin: 16 }}>Ton compte est bloqué. Contacte l'administrateur.</div>}
       <Routes>
         <Route path="/" element={<Home user={vu} />} />
@@ -95,6 +98,8 @@ export default function App() {
           <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "on" : "")}><span><Ic n={ic} /></span>{t(lb)}{bd[to] > 0 && <i className="nbadge">{bd[to]}</i>}</NavLink>
         ))}
       </nav>
+      <LiaisonGate user={user} />
+      <TravelWatcher user={user} />
       <CartFab />
     </div>
   );
