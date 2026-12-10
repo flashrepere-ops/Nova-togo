@@ -1,6 +1,6 @@
 {
-  "name": "NOVA-TOGO",
-  "short_name": "NOVA-TOGO",
+  "name": "NOVA World",
+  "short_name": "NOVA",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
