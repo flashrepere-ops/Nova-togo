@@ -73,7 +73,7 @@ export function AddCart({ shop, x }) {
 export function Panier({ user }) {
   const c = useCart(); const nav = useNavigate();
   const [liv, setLiv] = useState(false); const [adr, setAdr] = useState(""); const [pay, setPay] = useState("Cash"); const [saved, setSaved] = useState([]); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (user) getDoc(doc(db, "users", user.uid)).then((d) => d.exists() && setSaved(d.data().adresses || [])).catch(() => {}); }, [user?.uid]);
+  useEffect(() => { if (user) getDoc(doc(db, "nova_users", user.uid)).then((d) => d.exists() && setSaved(d.data().adresses || [])).catch(() => {}); }, [user?.uid]);
   const total = c.items.reduce((a, i) => a + i.prix * i.q, 0);
   const upd = (k, d) => { const n = getCart(); const it = n.items.find((i) => i.k === k); if (!it) return; it.q += d; if (it.q <= 0) n.items = n.items.filter((i) => i.k !== k); saveCart(n); };
   const send = async () => {
@@ -83,7 +83,7 @@ export function Panier({ user }) {
     try {
       const produit = c.items.map((i) => i.q + " × " + i.nom + (i.variante ? " (" + i.variante + ")" : "")).join(", ");
       await addDoc(collection(db, "orders"), { clientId: user.uid, client: user.displayName || user.email, shopId: c.shopId, shopOwnerId: c.owner, shopNom: c.shopNom, produit, items: c.items, total, livraison: liv, adresse: liv ? adr : "", paiement: pay, paye: false, statut: "envoyee", date: serverTimestamp() });
-      if (liv && adr && !saved.includes(adr)) await setDoc(doc(db, "users", user.uid), { adresses: arrayUnion(adr) }, { merge: true });
+      if (liv && adr && !saved.includes(adr)) await setDoc(doc(db, "nova_users", user.uid), { adresses: arrayUnion(adr) }, { merge: true });
       const msg = "Bonjour, je commande : " + produit + ". Total : " + fmt(total) + ". " + (liv ? "Livraison à : " + adr : "Je viens chercher.") + " Paiement : " + pay + ". (NOVA-TOGO)";
       const w = c.wa; clearCart();
       window.open("https://wa.me/" + String(w || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(msg));
@@ -361,8 +361,8 @@ export function Preferences({ user }) {
   const exp = async () => {
     const out = { compte: { uid: user.uid, email: user.email, nom: user.displayName } };
     try {
-      const u = await getDoc(doc(db, "users", user.uid)); out.profil = u.exists() ? u.data() : {};
-      out.favoris = (await getDocs(collection(db, "users", user.uid, "favorites"))).docs.map((d) => d.data());
+      const u = await getDoc(doc(db, "nova_users", user.uid)); out.profil = u.exists() ? u.data() : {};
+      out.favoris = (await getDocs(collection(db, "nova_users", user.uid, "favorites"))).docs.map((d) => d.data());
       out.commandes = (await getDocs(query(collection(db, "orders"), where("clientId", "==", user.uid)))).docs.map((d) => d.data());
     } catch { /* données partielles */ }
     download("mes-donnees-nova-togo.json", JSON.stringify(out, null, 2), "application/json");

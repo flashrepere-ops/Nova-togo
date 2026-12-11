@@ -44,13 +44,13 @@ export default function App() {
   }, []);
   const [prof, setProf] = useState({});
   useEffect(() => {
-    const h = () => auth.currentUser && getDoc(doc(db, "users", auth.currentUser.uid)).then((d) => setProf(d.exists() ? d.data() : {})).catch(() => {});
+    const h = () => auth.currentUser && getDoc(doc(db, "nova_users", auth.currentUser.uid)).then((d) => setProf(d.exists() ? d.data() : {})).catch(() => {});
     window.addEventListener("prof", h); return () => window.removeEventListener("prof", h);
   }, []);
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUser(u);
-    if (u) setDoc(doc(db, "users", u.uid), { email: u.email || "", nom: u.displayName || "", creation: u.metadata.creationTime || "", dernier: serverTimestamp() }, { merge: true }).catch(() => {});
-    if (u) getDoc(doc(db, "users", u.uid)).then((d) => setProf(d.exists() ? d.data() : {})).catch(() => {});
+    if (u) setDoc(doc(db, "nova_users", u.uid), { email: u.email || "", nom: u.displayName || "", creation: u.metadata.creationTime || "", dernier: serverTimestamp() }, { merge: true }).catch(() => {});
+    if (u) getDoc(doc(db, "nova_users", u.uid)).then((d) => setProf(d.exists() ? d.data() : {})).catch(() => {});
     const r = localStorage.getItem("ref");
     if (u && r && r !== u.uid && Date.now() - new Date(u.metadata.creationTime) < 864e5) {
       setDoc(doc(db, "referrals", u.uid), { parrainId: r, date: serverTimestamp() }).catch(() => {});

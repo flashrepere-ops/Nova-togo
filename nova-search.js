@@ -41,12 +41,12 @@ export async function searchNova(db, { q = "", ville, uid, max = 5 } = {}) {
   let v = ville;
   if (!v && uid) {
     try { const e = (await getDoc(doc(db, "ecosysteme", uid))).data() || {}; v = (e.novaRegion || e.linkRegion || {}).ville; } catch { /* région inconnue */ }
-    if (!v) { try { v = ((await getDoc(doc(db, "users", uid))).data() || {}).residence?.ville; } catch { /* région inconnue */ } }
+    if (!v) { try { v = ((await getDoc(doc(db, "nova_users", uid))).data() || {}).residence?.ville; } catch { /* région inconnue */ } }
   }
   if (!v) v = "Lomé";
   const snap = await getDocs(query(collection(db, "shops"), where("statut", "==", "valide"), where("ville", "==", v), limit(200)));
   let fav = new Set();
-  if (uid) { try { fav = new Set((await getDocs(collection(db, "users", uid, "favorites"))).docs.map((d) => d.id)); } catch { /* favoris non lisibles */ } }
+  if (uid) { try { fav = new Set((await getDocs(collection(db, "nova_users", uid, "favorites"))).docs.map((d) => d.id)); } catch { /* favoris non lisibles */ } }
   const terms = expand(q);
   const rows = snap.docs.map((d) => {
     const s = { id: d.id, ...d.data() };

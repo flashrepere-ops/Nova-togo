@@ -11,7 +11,7 @@ export async function saveResidence(user, res, source, confirme) {
   const r = { pays: res.pays, ville: res.ville || "", source, ...(confirme ? { confirme } : {}) };
   localStorage.setItem("residence", JSON.stringify(r)); applyView(r);
   try {
-    await setDoc(doc(db, "users", user.uid), { residence: { ...r, date: Date.now() } }, { merge: true });
+    await setDoc(doc(db, "nova_users", user.uid), { residence: { ...r, date: Date.now() } }, { merge: true });
     await setDoc(doc(db, "ecosysteme", user.uid), { email: user.email || "", nova: true, novaRegion: { pays: r.pays, ville: r.ville }, majPar: "nova", maj: serverTimestamp() }, { merge: true });
   } catch { /* hors ligne ou règles pas à jour : réessayé à la prochaine connexion */ }
 }
@@ -37,7 +37,7 @@ export function LiaisonGate({ user }) {
     setPhase("check"); let off = false;
     (async () => {
       const t0 = Date.now(); let nova = null, eco = null;
-      try { nova = (await getDoc(doc(db, "users", user.uid))).data()?.residence || null; } catch { /* ignoré */ }
+      try { nova = (await getDoc(doc(db, "nova_users", user.uid))).data()?.residence || null; } catch { /* ignoré */ }
       try { eco = (await getDoc(doc(db, "ecosysteme", user.uid))).data() || null; } catch { /* ignoré */ }
       await new Promise((r) => setTimeout(r, Math.max(0, 2200 - (Date.now() - t0))));
       if (off) return;

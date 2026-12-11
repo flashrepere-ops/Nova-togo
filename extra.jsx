@@ -307,10 +307,10 @@ export function PremiumCard({ shop }) {
 
 export function MonProfil({ user }) {
   const [f, setF] = useState({ nom: user.displayName || "", tel: "", ville: "", photo: user.photoURL || "" });
-  useEffect(() => { getDoc(doc(db, "users", user.uid)).then((d) => d.exists() && setF((o) => ({ ...o, tel: d.data().tel || "", ville: d.data().ville || "", photo: d.data().photo || o.photo }))).catch(() => {}); }, [user.uid]);
+  useEffect(() => { getDoc(doc(db, "nova_users", user.uid)).then((d) => d.exists() && setF((o) => ({ ...o, tel: d.data().tel || "", ville: d.data().ville || "", photo: d.data().photo || o.photo }))).catch(() => {}); }, [user.uid]);
   const save = async () => {
     try {
-      await setDoc(doc(db, "users", user.uid), { nom: f.nom, tel: f.tel, ville: f.ville, photo: f.photo }, { merge: true });
+      await setDoc(doc(db, "nova_users", user.uid), { nom: f.nom, tel: f.tel, ville: f.ville, photo: f.photo }, { merge: true });
       await updateProfile(auth.currentUser, { displayName: f.nom });
       window.dispatchEvent(new Event("prof")); alert("Profil enregistré.");
     } catch (e) { alert("Impossible d'enregistrer (" + (e.code || "erreur") + "). Vérifie que les règles Firestore sont à jour."); }
@@ -416,10 +416,10 @@ export function ReportBtn({ user, type, shopId, cible, label = "Signaler" }) {
 
 export function FavBtn({ user, shop }) {
   const [on, setOn] = useState(false);
-  useEffect(() => { if (user) getDoc(doc(db, "users", user.uid, "favorites", shop.id)).then((d) => setOn(d.exists())).catch(() => {}); }, [user?.uid, shop.id]);
+  useEffect(() => { if (user) getDoc(doc(db, "nova_users", user.uid, "favorites", shop.id)).then((d) => setOn(d.exists())).catch(() => {}); }, [user?.uid, shop.id]);
   const go = async () => {
     if (!user) return alert("Connecte-toi pour ajouter aux favoris.");
-    const r = doc(db, "users", user.uid, "favorites", shop.id);
+    const r = doc(db, "nova_users", user.uid, "favorites", shop.id);
     if (on) await deleteDoc(r); else await setDoc(r, { shopId: shop.id, nom: shop.nom, date: serverTimestamp() });
     setOn(!on);
   };

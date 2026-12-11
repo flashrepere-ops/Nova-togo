@@ -1,18 +1,20 @@
-# Liaison NOVA World et Link-Messenger
+# Liaison NOVA World et Link-Messenger (même projet Firebase)
 
-## Principe
-Même email = même personne. La liaison est automatique et invisible pour l'utilisateur,
-mais elle est annoncée dans la politique de confidentialité et l'utilisateur peut la couper
-(NOVA World > Paramètres > Écosystème Link).
+## Décision
+NOVA World est installée dans le **projet Firebase de Link-Messenger**. Les deux applications partagent :
+- **Authentication** : un seul compte par email, donc le même identifiant (uid) dans les deux applications.
+- **Firestore** : une seule base, avec des collections séparées.
+- **Un seul fichier de règles** (`firestore.rules`), qui contient les règles de Link-Messenger (inchangées) et celles de NOVA World.
 
-## Architecture recommandée : un seul projet Firebase
-Mets Link-Messenger dans le **même projet Firebase** que NOVA World (nova-togo).
-- Firebase Authentication garde **un seul compte par email** : un utilisateur qui se connecte
-  aux deux applications avec le même email a le **même identifiant (uid)**. Il n'y a rien à fusionner.
-- Les deux applications partagent la même base Firestore. Garde des collections séparées :
-  NOVA World utilise `shops`, `users`, `orders`… ; Link-Messenger doit utiliser d'autres noms
-  (par exemple `lm_chats`, `lm_statuts`). N'utilise pas les collections de NOVA World.
-- Ajoute les règles de sécurité de Link-Messenger dans le même fichier de règles Firestore.
+## Collections : qui utilise quoi
+| Application | Collections |
+|---|---|
+| Link-Messenger | `users`, `conversations`, `groups`, `statuses`, `wallets`, `businesses`, `linklove_*`, `announcements` |
+| NOVA World | `shops`, `nova_users`, `orders`, `chats`, `stories`, `reports`, `bookings`, `taxi_requests`, `settings`, `stats`, `presence`, `ecosysteme`… |
+| Partagées | `admins`, `banned`, `wallets` (Link Pay / NOVA Pay), `ecosysteme` |
+
+**Important : NOVA World ne touche jamais à `users`.** Ses données de profil sont dans `nova_users` (lisible seulement par la personne et l'admin).
+Link-Messenger ne doit pas écrire dans les collections de NOVA World.
 
 ## Le document de liaison : `ecosysteme/{uid}`
 | Champ | Écrit par | Contenu |
@@ -25,7 +27,8 @@ Mets Link-Messenger dans le **même projet Firebase** que NOVA World (nova-togo)
 | `lienAutorise` | NOVA World | `false` si l'utilisateur a coupé la liaison |
 | `majPar`, `maj` | les deux | dernier écrivain et date |
 
-**Règle à respecter : si `lienAutorise === false`, Link-Messenger et Link AI ne doivent pas utiliser les données NOVA World de cet utilisateur.**
+**Si `lienAutorise === false`, Link-Messenger et Link AI ne doivent pas utiliser les données NOVA World de cet utilisateur.**
+Les noms de pays doivent être écrits comme dans NOVA World : Togo, Bénin, Ghana, Nigeria, Côte d'Ivoire, Sénégal, Mali, Burkina.
 
 ## Côté Link-Messenger
 1. Copie `declarer-compte-link.js` et appelle `declarerCompteLink(db, user, { pays, ville })` après chaque connexion.
@@ -34,17 +37,14 @@ Mets Link-Messenger dans le **même projet Firebase** que NOVA World (nova-togo)
 ## Link AI : recherche dans NOVA World
 1. Copie `nova-search.js` dans Link-Messenger.
 2. Appel : `const r = await searchNova(db, { q: "plombier", uid: user.uid, max: 5 })`.
-3. Résultat : liste de prestataires `{ id, nom, categorie, quartier, ville, whatsapp, note, avis, premium, ouvert, lien }`,
-   classés par pertinence, Premium, note, favoris de l'utilisateur et ouverture.
-4. Dans le chat, affiche le nom, la note, un bouton « Appeler » (`tel:`), « WhatsApp » et le `lien` vers la fiche.
-5. Les boutiques validées sont lisibles par tous : une seule requête suffit, le résultat arrive en moins de 2 secondes.
+3. Résultat : `{ id, nom, categorie, quartier, ville, whatsapp, note, avis, premium, ouvert, lien }`, classé par pertinence, Premium, note, favoris et ouverture.
+4. Dans le chat, affiche le nom, la note, « Appeler » (`tel:`), « WhatsApp » et le `lien` vers la fiche.
+5. Une seule requête sur les boutiques validées : le résultat arrive en moins de 2 secondes.
 
-## Si Link-Messenger est dans un autre projet Firebase
-- La **recherche** reste possible : initialise une seconde application avec la configuration de NOVA World
-  (`initializeApp(configNova, "nova")`) puis passe `getFirestore(appNova)` à `searchNova` (sans `uid`).
-- La **liaison par email** et la **personnalisation** ne sont pas possibles sans serveur : il faut des fonctions
-  Firebase (plan payant) qui vérifient l'email dans les deux projets. Cela demande un ordinateur.
+## Administrateurs
+Le fichier de règles utilise la définition de Link-Messenger : un document `admins/{uid}` **ou** l'email de l'administrateur **vérifié**.
+Pour NOVA World, connecte-toi avec Google (email vérifié) ou crée le document `admins/{ton uid}` dans la console Firebase.
 
 ## À prévoir ensuite
-- Payer avec Link Pay dans NOVA World (commande, Premium) : à définir avec l'équipe de Link Pay.
-- Ajouter une fonction serveur pour que Link AI agisse au nom de l'utilisateur (commander, réserver).
+- Payer avec Link Pay dans NOVA World (commande, Premium) via la collection `wallets`, qui ne s'écrit que côté serveur.
+- Une fonction serveur pour que Link AI agisse au nom de l'utilisateur (commander, réserver).

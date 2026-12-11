@@ -34,8 +34,8 @@ export function Admin({ user }) {
   const full = email === ADMIN_EMAIL.toLowerCase();
   const ok = full || mods.includes(email);
 
-  const rd = (name, set) => getDocs(collection(db, name)).then((s) => { set(s.docs.map((d) => ({ id: d.id, ...d.data() }))); if (name === "users") setErr(""); }).catch((e) => { if (name === "users") setErr(e.code || "erreur"); });
-  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("verifications", setVer); rd("ecosysteme", setEco); rd("orders", setOrders); rd("stats", setStats); } };
+  const rd = (name, set) => getDocs(collection(db, name)).then((s) => { set(s.docs.map((d) => ({ id: d.id, ...d.data() }))); if (name === "nova_users") setErr(""); }).catch((e) => { if (name === "nova_users") setErr(e.code || "erreur"); });
+  const load = () => { rd("shops", setShops); rd("reports", setRep); if (full) { rd("nova_users", setUsers); rd("demandes", setDem); rd("paiements", setPay); rd("sponsors", setSpo); rd("journal", setJr); rd("erreurs", setErrs); rd("verifications", setVer); rd("ecosysteme", setEco); rd("orders", setOrders); rd("stats", setStats); } };
   useEffect(() => { getDoc(doc(db, "settings", "roles")).then((d) => { const l = d.exists() ? d.data().mods || [] : []; setMods(l.map((x) => String(x).toLowerCase())); setModTxt(l.join(", ")); }).catch(() => {}); }, []);
   useEffect(() => { if (ok) load(); }, [user?.uid, ok]);
   useEffect(() => setCfg(cfg0), [JSON.stringify(cfg0)]);
@@ -70,8 +70,8 @@ export function Admin({ user }) {
   };
   const diag = async () => {
     const out = []; const t = async (n, fn) => { try { await fn(); out.push("OK : " + n); } catch (e) { out.push("ERREUR : " + n + " (" + (e.code || e.message) + ")"); } };
-    await t("enregistrer mon compte", () => setDoc(doc(db, "users", user.uid), { email: user.email, nom: user.displayName || "", dernier: new Date().toISOString() }, { merge: true }));
-    await t("lire la liste des comptes", () => getDocs(collection(db, "users")));
+    await t("enregistrer mon compte", () => setDoc(doc(db, "nova_users", user.uid), { email: user.email, nom: user.displayName || "", dernier: new Date().toISOString() }, { merge: true }));
+    await t("lire la liste des comptes", () => getDocs(collection(db, "nova_users")));
     await t("lire les signalements", () => getDocs(collection(db, "reports")));
     await t("lire les paiements", () => getDocs(collection(db, "paiements")));
     await t("écrire le journal", () => addDoc(collection(db, "journal"), { texte: "Test base de données", par: email, date: serverTimestamp() }));
@@ -174,7 +174,7 @@ export function Admin({ user }) {
         {[...users].sort((a, b) => String(b.creation).localeCompare(String(a.creation))).map((u) => (
           <div className="card row between" key={u.id}><div><b>{u.nom || (u.email || "").split("@")[0] || "Sans nom"}</b><div className="meta">{u.email}</div></div>
             <div className="row"><span className={"chip" + (owners.has(u.id) ? " gold" : "")}>{owners.has(u.id) ? "Boutique" : "Simple"}</span>{ecoIds.has(u.id) && <span className="chip okc">Link</span>}
-              <button className={"btn sm " + (u.bloque ? "" : "line")} onClick={async () => { await updateDoc(doc(db, "users", u.id), { bloque: !u.bloque }); log((u.bloque ? "Compte débloqué : " : "Compte bloqué : ") + (u.email || u.id)); load(); }}>{u.bloque ? "Débloquer" : "Bloquer"}</button></div></div>))}
+              <button className={"btn sm " + (u.bloque ? "" : "line")} onClick={async () => { await updateDoc(doc(db, "nova_users", u.id), { bloque: !u.bloque }); log((u.bloque ? "Compte débloqué : " : "Compte bloqué : ") + (u.email || u.id)); load(); }}>{u.bloque ? "Débloquer" : "Bloquer"}</button></div></div>))}
       </>}
 
       {cur === "spo" && <><h2>Bannières sponsorisées</h2>

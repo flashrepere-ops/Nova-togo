@@ -145,7 +145,7 @@ export function ShopPage({ user }) {
     setShop(s.exists() ? { id: s.id, ...s.data() } : false);
     setProducts((await getDocs(collection(db, "shops", id, "products"))).docs.map((d) => ({ id: d.id, ...d.data() })));
     setReviews((await getDocs(collection(db, "shops", id, "reviews"))).docs.map((d) => ({ id: d.id, ...d.data() })));
-    if (user) setFav((await getDoc(doc(db, "users", user.uid, "favorites", id))).exists());
+    if (user) setFav((await getDoc(doc(db, "nova_users", user.uid, "favorites", id))).exists());
   };
   useEffect(() => { load().catch(() => setShop(false)); }, [id, user?.uid]);
   useEffect(() => { track(id, "vues"); }, [id]);
@@ -157,7 +157,7 @@ export function ShopPage({ user }) {
 
   const toggleFav = async () => {
     if (!user) return alert("Connecte-toi pour ajouter aux favoris.");
-    const ref = doc(db, "users", user.uid, "favorites", id);
+    const ref = doc(db, "nova_users", user.uid, "favorites", id);
     if (fav) await deleteDoc(ref); else await setDoc(ref, { shopId: id, nom: shop.nom, date: serverTimestamp() });
     setFav(!fav);
   };
@@ -397,7 +397,7 @@ export function Favorites({ user }) {
   const [d, setD] = useState([]);
   const ville = localStorage.getItem("ville") || "Lomé";
   useEffect(() => {
-    if (user) getDocs(collection(db, "users", user.uid, "favorites")).then((s) => setL(s.docs.map((x) => ({ id: x.id, ...x.data() })))).catch(() => {});
+    if (user) getDocs(collection(db, "nova_users", user.uid, "favorites")).then((s) => setL(s.docs.map((x) => ({ id: x.id, ...x.data() })))).catch(() => {});
     getDocs(query(collection(db, "shops"), where("statut", "==", "valide"), where("ville", "==", ville))).then((s) => setD(s.docs.slice(0, 2).map((x) => ({ id: x.id, ...x.data() })))).catch(() => {});
   }, [user?.uid]);
   if (!user) return <div className="wrap"><div className="card muted">Connecte-toi pour voir tes favoris.<br /><br /><Link className="btn" to="/connexion">Se connecter</Link></div></div>;
